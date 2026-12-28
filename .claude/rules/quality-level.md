@@ -1,6 +1,6 @@
 # Quality level
 
-**This project: {{simple or product-grade}}**
+**This project: product-grade for failure handling, logging and failure tests; simple for everything else** (D-03)
 
 The user chooses the level, and can choose the other one for a single feature or ticket. Changing it for the project means
 changing the line above and its row in `docs/decisions.md`; existing code is only brought up to the new level when the user

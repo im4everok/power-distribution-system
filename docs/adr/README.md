@@ -7,6 +7,7 @@ Everything else is a row in [decisions.md](../decisions.md). How to work with th
 
 | # | Decision |
 |---|---|
+| [0001](0001-durable-functions-for-the-dispatch-workflow.md) | Durable Functions run the dispatch workflow |
 
 **A decision changes:** edit its ADR, so that it always describes the current code. Git keeps the old text.
 

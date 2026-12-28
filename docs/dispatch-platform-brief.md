@@ -1,0 +1,66 @@
+# Design: demand response dispatch
+
+What the system does and how it handles failure. The build order is the roadmap in the [README](../README.md); the reasons
+are in [decisions.md](decisions.md) and the [ADRs](adr/README.md). Nothing here is built yet.
+The full version, with separate services, is in [system-design.md](system-design.md).
+
+## Example
+
+The grid operator asks for 50 MW less. The companies are consumers, so "20 MW" means using 20 MW less than normal.
+
+1. Round 1 asks A for 20, B for 15 and C for 15. A and B accept and C refuses: 35 MW is confirmed.
+2. Round 2 asks D for the missing 15. D accepts 10: 45 MW is confirmed.
+3. No companies are left. The dispatch ends as PartiallyCompleted with 45 of 50 MW, and the operator is alerted.
+
+## Parts
+
+| Part | Job |
+|---|---|
+| `Dispatch.Functions` | Receives requests, runs one workflow per request, stores data, calls the companies |
+| `Dispatch.Domain` | Statuses and their allowed changes, and who is asked for how much. Plain C# |
+| `CompanySimulator` | Plays the companies: accepts, accepts part, refuses or stays silent |
+| SQL Server | Dispatches, instructions and an append-only history |
+| Service Bus emulator (step 2) | Delivers requests as messages |
+| Durable Task Scheduler emulator, Azurite | Workflow progress, and the storage that Functions needs |
+
+## Request
+
+`eventId`, `amountMw`, `startTimeUtc`, `endTimeUtc`. A `version` is added when a running dispatch can be changed.
+
+## Statuses
+
+- **Dispatch:** Requested, InProgress, Completed, PartiallyCompleted, Failed, Cancelled.
+- **Instruction:** Planned, Sent, Accepted, Rejected, Unknown, Cancelled. Suppressed comes later.
+
+**Unknown** means that the company didn't answer, so it may or may not have acted. It is not a refusal.
+Each history entry records the old and new status, when, who or what changed it, and why.
+
+## Flow
+
+1. Validate the request and start the workflow, with `eventId` as its ID.
+2. Save the dispatch, as the first step of the workflow.
+3. Choose companies and send each its own instruction, with an `instructionId` that stays the same when it is resent.
+4. While reduction is missing, time is left and there are companies not asked yet, repeat step 3 for the missing amount.
+5. Save the result, then publish it for others.
+
+The goal is that an instruction arrives within 30 seconds of the request, retries included.
+
+## When something fails
+
+| What goes wrong | What happens |
+|---|---|
+| Invalid request | A clear 400 error; nothing is saved or started |
+| The same request twice | The second one doesn't start a second dispatch |
+| A company refuses | A normal result, not an exception |
+| A company is silent or temporarily failing | Unknown, then a limited number of retries with growing waits |
+| Retries run out | It stays Unknown and counts as 0 MW. The company gets no other instruction, and the operator decides |
+| A crash after sending, before saving | The step runs again with the same `instructionId`, and the company acts once |
+| Cancelled while sending | Sending stops. Every company that is Sent, Accepted or Unknown gets a cancellation |
+| Too little is confirmed | Other companies are asked, then the result is PartiallyCompleted |
+| A message can never be processed | It goes to the dead-letter queue for a person to look at |
+| An unexpected bug | Logged in full; the caller gets a generic error |
+
+## To check while building
+
+- Step 1: whether all emulators fit in Docker's memory, and what happens when a workflow ID is started twice.
+- Step 2: whether the Service Bus emulator supports dead-letter queues.

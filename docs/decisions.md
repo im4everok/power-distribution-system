@@ -7,3 +7,11 @@ edit its row: git keeps the old text. Numbers aren't reused, so a missing one wa
 |---|---|---|
 | D-01 | Rules for AI agents are in `.claude/rules/`, next to a short `CLAUDE.md`. | `CLAUDE.md` loads in every session, so it has to stay short. |
 | D-02 | The agent explains a feature and waits for agreement before it writes code, and waits for approval before every commit. | A person decides what gets built and committed, and understands it. |
+| D-03 | The quality level is product-grade for failure handling, logging and failure tests, and simple for the rest. | Production error handling is what this project is for. The rest would take time away from it. |
+| D-04 | Three projects: the Functions app, the domain and the company simulator. | The domain can be tested without Azure or Docker. The simulator has to be a separate process to be able to fail on its own. |
+| D-05 | SQL Server with EF Core 10. | SQL Server is the database to practise, and the Service Bus emulator needs it anyway. EF Core 11 needs .NET 11; this project is on .NET 10. |
+| D-06 | A request starts the workflow, with the event ID as its ID, and the workflow saves the dispatch as its first step. There is no outbox. | Starting the workflow is then the only write, so a crash can't leave a saved request that nobody works on. |
+| D-07 | Every instruction has its own ID, reused on every resend. No answer means Unknown, not Rejected. | After a timeout or crash nobody knows whether the company acted. The ID lets it recognise a repeat and act once. |
+| D-08 | Only the workflow retries calls to companies; the HTTP client doesn't. | Retries in two places multiply, and make it unclear who sent what. |
+| D-09 | The workflow handles a shortfall itself. The broker carries requests in and results out. | The workflow already knows the target, the replies and the time left. An event to ourselves adds delay and possible duplicates. |
+| D-10 | Tests that need Docker fail when it is off; they are never skipped. | A skipped test looks like a passing run. |

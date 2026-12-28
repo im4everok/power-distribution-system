@@ -6,7 +6,8 @@ Who writes tests and when: "Workflow" in `CLAUDE.md`.
 
 - **xUnit**, with plain `Assert` or **AwesomeAssertions** (one style per project). Not FluentAssertions v8+ (commercial licence).
 - Fakes are hand-written; no mocking library.
-- The tests pass on a clean clone with **no network and no secrets**. Tests against a real service are tagged `Category=E2E` and skipped without its credentials.
+- Unit tests pass on a clean clone with **no network, no Docker and no secrets**.
+- Tests that need Docker are tagged `Category=Integration`. When Docker or a container is off they **fail** with a message that says what to start. Never skip them (D-10).
 
 ## Style
 
@@ -19,7 +20,8 @@ Who writes tests and when: "Workflow" in `CLAUDE.md`.
 
 ## What to test where
 
-- {{Test project or kind of test: what it covers.}}
+- `tests/Dispatch.UnitTests` (not yet): status changes, allocation, and the workflow with hand-written fake activities.
+- `tests/Dispatch.IntegrationTests` (not yet): SQL Server, Service Bus and the simulator, including duplicates, timeouts and a crash after sending.
 
 Never put a real secret in a test. New behaviour ships with tests.
 

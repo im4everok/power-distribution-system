@@ -1,31 +1,38 @@
-# Pet project template
+# Demand Response Dispatch
 
-A starting point for my pet projects, with Claude Code already set up. It contains no application code.
+When the grid is short of power, large users can help by using less. This practice project takes a grid operator's request,
+such as "50 MW less between 17:00 and 19:00", sends an instruction to each company taking part, and records how much
+reduction was confirmed.
 
-## Start a project
+It is built to learn production-style error handling: what to do when a company doesn't answer, a message arrives twice or
+the app crashes halfway. All companies, rules and data are invented.
 
-1. Select **Use this template** on GitHub, then clone the new repository. Without GitHub, copy this folder instead.
-2. Open it in Claude Code and run `/new-project`, with your idea in a sentence or two.
+**Status:** setup done, no application code yet.
 
-Claude asks what you want to build, explains the plan in plain words and fills in the blanks once you agree. It writes no
-application code during setup, and it replaces this README with one for your project.
+## Roadmap
 
-## What's inside
+1. **One request, one company.** An HTTP request starts a workflow that sends one instruction. The company simulator stays
+   silent once. The history then shows `Sent → Unknown → Accepted`, and the company has reduced only once.
+2. **Messages and crashes.** Requests also arrive through Service Bus. Tests cover failure, retry and replay: a duplicate, a
+   crash after sending but before saving, and a message that can never be processed. An operator can settle an Unknown
+   instruction by hand.
+3. **Several companies.** Other companies cover a shortfall, a dispatch can end partially completed, and the operator can
+   cancel while instructions are still being sent.
 
-| Path | Purpose |
-|---|---|
-| `CLAUDE.md` | What Claude reads in every session: the project, commands, workflow |
-| `.claude/rules/` | Rules for architecture, code and tests, and the quality level: simple or product-grade |
-| `.claude/skills/new-project/` | The setup steps; removed when setup is finished |
-| `.claude/skills/csharp-guidelines/` | Dennis Doomen's C# guidelines, under their own [licence](.claude/skills/csharp-guidelines/NOTICE.md) |
-| `.claude/settings.json` | Asks before every commit and push, blocks reading `.env` files, adds no attribution lines |
-| `.mcp.json` | GitHub's MCP server; needs a token in the `GITHUB_MCP_PAT` environment variable |
-| `docs/` | Decisions, ADRs and settings for agent skills |
-| `.editorconfig`, `.gitignore`, `.gitattributes` | Code style and Git settings, mainly for .NET |
+Later: suppression (deliberately not sending an instruction), changing a running dispatch, and releasing single companies
+when too much reduction was confirmed.
 
-`{{Double braces}}` mark the blanks that `/new-project` fills in.
+## Known limits
 
-## Change the template
+- "Accepted" means that a company agreed to reduce. Nothing checks a meter to see whether it did.
+- A surplus is recorded and shown to the operator, but not corrected automatically.
+- Everything runs locally on emulators. There is no sign-in, UI, SOAP input, payment, long-term archive or Azure deployment.
 
-Projects are copies, so a change here only reaches new ones. If a rule proves useful in a project, copy it back without
-the project's details.
+## How to run
+
+Not yet. It will need the .NET 10 SDK, Docker with at least 4 GB of memory, and Azure Functions Core Tools v4.
+
+## More
+
+- [Design](docs/dispatch-platform-brief.md): the parts, the statuses and what happens when something fails
+- [Decisions](docs/decisions.md) and [ADRs](docs/adr/README.md): what was chosen, and why

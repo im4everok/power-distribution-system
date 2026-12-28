@@ -12,7 +12,7 @@ Apply the **`csharp-guidelines`** skill (Dennis Doomen's C# guidelines) whenever
 ## Project conventions
 
 - Treat nullable warnings as real issues; don't silence them with `!` without a reason.
-- I/O is async all the way. Every async method takes a `CancellationToken` and passes it on. Never block on a task with `.Result` or `.Wait()`.
+- I/O is async all the way. Every async method takes a `CancellationToken` and passes it on, except workflow methods (see `workflows.md`). Never block on a task with `.Result` or `.Wait()`.
 - No `Async` suffix unless a sync version also exists (AV1755): `FindOrders`, not `FindOrdersAsync`.
 - Log with `ILogger` message templates, not string interpolation.
 - Package versions only in `Directory.Packages.props`; target framework and compiler settings only in `Directory.Build.props`; SDK version only in `global.json`; style in `.editorconfig`. Never in a `.csproj`.

@@ -1,23 +1,28 @@
-# {{Project name}}
+# Demand Response Dispatch
 
-{{What it does and for whom, in one or two sentences.}}
+Takes a grid operator's request to use less power, sends instructions to large power users, and records what they confirmed. A practice project for production-style error handling; all companies and data are invented.
 
-> **Status: not set up.** Run the `new-project` skill before any other work. Application code starts after setup.
+> **Status: setup done, no application code yet.** The agreed first step is step 1 of the roadmap in `README.md`.
 
 ## Repository map
 
-- {{`src/...`: what it holds. One line per project or main folder, tests included.}}
+- `src/Dispatch.Functions/` (not yet): the Azure Functions app with triggers, workflow, activities, database and company API adapter.
+- `src/Dispatch.Domain/` (not yet): statuses, allowed changes and allocation, in plain C#.
+- `src/CompanySimulator/` (not yet): plays the companies, and fails on demand.
+- `tests/Dispatch.UnitTests/`, `tests/Dispatch.IntegrationTests/` (not yet): see `.claude/rules/testing.md`.
+- `deploy/docker-compose.yml` (not yet): SQL Server and the emulators.
+- `task.md`: the original practice task and first design sketch. Superseded by the designs in `docs/`.
 - `README.md`: for users and reviewers. Update it when behaviour, settings or limits change.
-- `docs/`: `decisions.md` (D-xx), `adr/` (the few choices that are costly to change), `agents/` (settings for agent skills).
+- `docs/`: `dispatch-platform-brief.md` (the design we build), `system-design.md` (the full design with separate services), `decisions.md` (D-xx), `adr/` (the few choices that are costly to change), `agents/` (settings for agent skills).
 - `.claude/rules/`: `quality-level.md`, `architecture.md`, `coding-standards.md` and `testing.md` always load. Rules for one area get their own file with `paths:`, and load only for matching files.
 
 ## Build, test, run
 
 | Task | Command |
 |---|---|
-| Build | {{command}} |
-| Test | {{command}} |
-| Run | {{command, and what it needs}} |
+| Build | not yet |
+| Test | not yet |
+| Run | not yet; needs Docker and Azure Functions Core Tools v4 |
 
 ## Workflow
 

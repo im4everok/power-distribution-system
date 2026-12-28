@@ -486,6 +486,11 @@ $RECYCLE.BIN/
 # Secrets
 .env
 .env.*
+!.env.example
+local.settings.json
+
+# Private notes
+vacancy.md
 
 # Personal Claude Code settings
 .claude/settings.local.json

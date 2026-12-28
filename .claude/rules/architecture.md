@@ -6,17 +6,18 @@ What to do. Reasons are in the linked ADRs (`docs/adr/`) and decisions (D-xx, `d
 
 Rules with `paths:` load only once a matching file is touched, which is too late for the first file. Read them yourself **before planning** work in:
 
-- {{folder: its rules file. Remove this section while there are none.}}
+- `src/Dispatch.Functions/` (not yet): `.claude/rules/workflows.md`.
 
 ## Structure
 
-- {{Which projects or folders exist, and which may use which.}}
-- Start with one project and a folder per feature. Split off a project when a second app needs the code.
+- `Dispatch.Functions` may use `Dispatch.Domain`. `Dispatch.Domain` uses no other project and no infrastructure packages.
+- `CompanySimulator` shares no code with the other two: they only meet over HTTP.
+- Use a folder per feature inside a project. Don't add a project without a recorded decision (D-04).
 - Entry points (endpoints, commands, UI) hold no business logic: they map input to one call and map the result back.
 
 ## External services
 
-- {{Which ones, and where their code lives.}}
+- Company APIs (the simulator), SQL Server and Service Bus (step 2). Their code lives in `Dispatch.Functions`, each in its own folder.
 - Their types and quirks stay inside their own adapter.
 - What comes from outside is untrusted: validate it before use.
 
@@ -29,9 +30,9 @@ Rules with `paths:` load only once a matching file is touched, which is too late
 ## Configuration and logging
 
 - Check required settings at startup and stop with a clear message if one is missing.
-- Secrets come from environment variables or user secrets, never from a settings file.
+- Secrets come from environment variables, or locally from the git-ignored `local.settings.json` and `.env`. Commit an example of each without passwords.
 - Never log secrets or the content that users submit.
 
 ## Out of scope
 
-- {{What this project deliberately leaves out.}}
+- What "Known limits" and "Later" in `README.md` list. Don't build it without asking.
