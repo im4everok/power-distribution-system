@@ -13,5 +13,5 @@ edit its row: git keeps the old text. Numbers aren't reused, so a missing one wa
 | D-06 | A request starts the workflow, with the event ID as its ID, and the workflow saves the dispatch as its first step. There is no outbox. | Starting the workflow is then the only write, so a crash can't leave a saved request that nobody works on. |
 | D-07 | Every instruction has its own ID, reused on every resend. No answer means Unknown, not Rejected. | After a timeout or crash nobody knows whether the company acted. The ID lets it recognise a repeat and act once. |
 | D-08 | Only the workflow retries calls to companies; the HTTP client doesn't. | Retries in two places multiply, and make it unclear who sent what. |
-| D-09 | The workflow handles a shortfall itself. The broker carries requests in and results out. | The workflow already knows the target, the replies and the time left. An event to ourselves adds delay and possible duplicates. |
+| D-09 | The workflow handles a shortfall itself. The broker only carries requests in; no events are published. | The workflow already knows the target, the replies and the time left. An event to ourselves adds delay and possible duplicates, and nobody else needs one yet. |
 | D-10 | Tests that need Docker fail when it is off; they are never skipped. | A skipped test looks like a passing run. |

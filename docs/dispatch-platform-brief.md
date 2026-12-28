@@ -41,7 +41,7 @@ Each history entry records the old and new status, when, who or what changed it,
 2. Save the dispatch, as the first step of the workflow.
 3. Choose companies and send each its own instruction, with an `instructionId` that stays the same when it is resent.
 4. While reduction is missing, time is left and there are companies not asked yet, repeat step 3 for the missing amount.
-5. Save the result, then publish it for others.
+5. Save the result.
 
 The goal is that an instruction arrives within 30 seconds of the request, retries included.
 

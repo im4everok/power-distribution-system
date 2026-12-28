@@ -11,7 +11,7 @@ flowchart TB
     OP["Operator"]
 
     subgraph CP["ControlPlane service"]
-        CPAPI["API: request, change, cancel"]
+        CPAPI["API: request, change, cancel, view"]
         CPDB[("DB + outbox")]
         OUT["OutboxProcessor"]
     end
@@ -21,6 +21,7 @@ flowchart TB
 
     subgraph DS["DistributionService"]
         SUB["Message handler"]
+        QAPI["Read API: status and history"]
         WF["Durable Functions workflow, one per eventId"]
         DSDB[("DB: statuses + append-only history")]
         JOB["Background job: archive old history"]
@@ -37,7 +38,7 @@ flowchart TB
     BLOB[("Blob storage, 7 years")]
 
     MO -->|"SOAP/XML or REST"| CPAPI
-    OP -->|"change, cancel, settle Unknown"| CPAPI
+    OP -->|"change, cancel, settle Unknown, view"| CPAPI
     CPAPI -->|"saves data and message together"| CPDB
     CPDB --> OUT
     OUT -->|"ChangeLoad, CancelDispatch, SettleInstruction"| BUS
@@ -50,7 +51,8 @@ flowchart TB
     HMAPI <--> HW1
     HMAPI <--> HW2
     DSDB -.-> ALERT
-    WF -->|"DistributionChange: result and status changes"| BUS
+    CPAPI -->|"asks for status and history"| QAPI
+    QAPI -->|"reads"| DSDB
     DSDB --> JOB --> BLOB
 ```
 
@@ -62,7 +64,10 @@ flowchart TB
 | `CancelDispatch` | `eventId`, `reason`, `requestedBy` | Reaches the workflow as an event; the history shows who cancelled and why |
 | `SettleInstruction` | `instructionId`, `outcome`, `reason`, `decidedBy` | The operator's decision on an Unknown instruction |
 | Instruction to a client | `instructionId`, `amountMw`, `startTimeUtc`, `endTimeUtc` | The same `instructionId` on every resend, so the client acts once |
-| `DistributionChange` | `messageId`, `eventId`, `instructionId`, `status`, `amountMw` | Tells others what happened. It can arrive twice, so receivers check `messageId` |
+
+**Reading goes the other way, without a message.** When the operator opens a dispatch, ControlPlane asks DistributionService for
+its status and history, and keeps no copy. If DistributionService doesn't answer in time, ControlPlane says that the status
+isn't available right now; it never guesses.
 
 ## Workflow
 
@@ -77,7 +82,7 @@ flowchart TD
     F -->|"no"| H{"Time and clients left?"}
     H -->|"yes"| C
     H -->|"no"| I["PartiallyCompleted, alert the operator"]
-    G --> P["Save, then publish DistributionChange"]
+    G --> P["Save the result"]
     I --> P
 
     X["CancelDispatch received,<br/>at any point"] --> Y["Stop sending"]
@@ -119,6 +124,9 @@ stateDiagram-v2
 | 4 | `ChangeLoad` without a version | `version` added | An old change that arrives late can't overwrite a newer one |
 | 5 | No path for 70% confirmed | The workflow asks other clients, then reports a partial result | The target can be missed without anything having failed |
 | 6 | Alert when the calculation takes over 30 seconds | Measured from request to delivery, resends included | That is what the requirement says |
+
+One message was removed: `DistributionChange`. No requirement asks for it and nothing would read it. The history is in the
+database, and ControlPlane asks for what it needs to show. Add an event when the first real reader appears, such as billing.
 
 Two open questions in the sketch were also settled:
 
