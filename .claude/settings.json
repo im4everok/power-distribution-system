@@ -1,0 +1,28 @@
+{
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  },
+  "permissions": {
+    "ask": [
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(git -C * commit *)",
+      "Bash(git -C * push *)",
+      "PowerShell(git commit *)",
+      "PowerShell(git push *)",
+      "PowerShell(git -C * commit *)",
+      "PowerShell(git -C * push *)",
+      "mcp__github__create_or_update_file",
+      "mcp__github__delete_file",
+      "mcp__github__push_files",
+      "mcp__github__create_pull_request",
+      "mcp__github__merge_pull_request"
+    ],
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.local)"
+    ]
+  }
+}
