@@ -8,8 +8,8 @@ It is built to learn production-style error handling: what to do when a company 
 the app crashes halfway. All companies, rules and data are invented.
 
 **Status:** a request over HTTP becomes a saved dispatch, one simulated company gets an instruction, and its answer decides how
-the dispatch ends. A company that doesn't answer gets the same instruction again, up to four times. Next: a crash after
-sending, before the answer is saved.
+the dispatch ends. A company that doesn't answer gets the same instruction again, up to four times. When the app
+crashes before an answer is saved, it continues after a restart, and the company still reduces only once.
 
 ## Roadmap
 
@@ -67,7 +67,7 @@ $request = '{ "eventId": "evt-1", "amountMw": 50, "startTimeUtc": "2027-01-15T17
 Invoke-RestMethod http://localhost:7071/api/dispatches -Method Post -ContentType application/json -Body $request
 Invoke-RestMethod http://localhost:7071/api/dispatches/evt-1 | ConvertTo-Json -Depth 5   # the status, the answer and the history
 
-Invoke-RestMethod http://localhost:7080/instructions              # what the company received, and really reduced
+Invoke-RestMethod http://localhost:7080/instructions | ConvertTo-Json   # what the company received, and really reduced
 Invoke-RestMethod http://localhost:7080/behaviour/Refuse -Method Put     # what it does from now on
 Invoke-RestMethod 'http://localhost:7080/behaviour/StaySilent?times=1' -Method Put     # only once; after that it accepts
 ```
@@ -90,6 +90,28 @@ Invoke-RestMethod 'http://localhost:7080/behaviour/StaySilent?times=1' -Method P
 Use a new `eventId` for every try. The status is `Received` until the dispatch is saved, and `Requested` until the instruction is
 sent. Capitals make no difference in an `eventId`.
 <http://localhost:8082> shows the workflows.
+
+### Show a crash by hand
+
+The app is killed after the company has reduced, but before its answer is saved. Restart the simulator first, so that it starts
+at 0 MW. Then run this in a third window; a silent company leaves 5 seconds for the kill:
+
+```powershell
+Invoke-RestMethod 'http://localhost:7080/behaviour/ReduceSilently?times=1' -Method Put
+$request = '{ "eventId": "crash-1", "amountMw": 50, "startTimeUtc": "2027-01-15T17:00:00Z", "endTimeUtc": "2027-01-15T19:00:00Z" }'
+Invoke-RestMethod http://localhost:7071/api/dispatches -Method Post -ContentType application/json -Body $request
+do { Start-Sleep -Milliseconds 200 } until ((Invoke-RestMethod http://localhost:7080/instructions).reducedMw -eq 50)
+taskkill /F /T /PID (Get-NetTCPConnection -LocalPort 7071 -State Listen | Select-Object -First 1).OwningProcess
+```
+
+Run `func start` again, and a few seconds later:
+
+```powershell
+Invoke-RestMethod http://localhost:7071/api/dispatches/crash-1 | ConvertTo-Json -Depth 5   # Completed: Sent, then Accepted
+Invoke-RestMethod http://localhost:7080/instructions | ConvertTo-Json   # received twice with one instructionId, reduced 50 MW once
+```
+
+The containers have to keep running: the workflow emulator remembers in memory how far each dispatch is.
 
 | Task | Command, from the root folder |
 |---|---|

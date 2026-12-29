@@ -59,22 +59,31 @@ internal sealed class SimulatedCompany : IAsyncDisposable
         (await Client.GetFromJsonAsync<CompanyReport>("/instructions", cancellationToken))!;
 
     /// <summary>Waits until the company has received this many instructions, and fails when that takes too long.</summary>
-    public async Task WaitForInstructions(int count, CancellationToken cancellationToken)
-    {
-        long started = Stopwatch.GetTimestamp();
+    public Task WaitForInstructions(int count, CancellationToken cancellationToken) =>
+        WaitFor(report => report.Received.Count >= count, cancellationToken);
 
-        while ((await GetReport(cancellationToken)).Received.Count < count)
-        {
-            Assert.True(Stopwatch.GetElapsedTime(started) < ReceiveTimeout, $"The company didn't get {count} instructions.");
-            await Task.Delay(PollInterval, cancellationToken);
-        }
-    }
+    /// <summary>Waits until the company has reduced this much, and fails when that takes too long.</summary>
+    public Task WaitForReduction(decimal reducedMw, CancellationToken cancellationToken) =>
+        WaitFor(report => report.ReducedMw >= reducedMw, cancellationToken);
 
     /// <inheritdoc/>
     public async ValueTask DisposeAsync()
     {
         Client.Dispose();
         await process.DisposeAsync();
+    }
+
+    private async Task WaitFor(Predicate<CompanyReport> isReached, CancellationToken cancellationToken)
+    {
+        long started = Stopwatch.GetTimestamp();
+        CompanyReport report = await GetReport(cancellationToken);
+
+        while (!isReached(report))
+        {
+            Assert.True(Stopwatch.GetElapsedTime(started) < ReceiveTimeout, $"The company is still at {report}.");
+            await Task.Delay(PollInterval, cancellationToken);
+            report = await GetReport(cancellationToken);
+        }
     }
 
     private async Task PutBehaviour(string behaviour, CancellationToken cancellationToken)

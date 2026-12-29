@@ -72,6 +72,37 @@ public class DispatchRecoveryTests(RunningApp otherApp)
         Assert.DoesNotContain(report.Received, instruction => instruction.AmountMw == 71.234m);
     }
 
+    [Fact]
+    public async Task Dispatch_AppCrashesAfterSendingBeforeSaving_ContinuesByItselfAndReducesOnlyOnce()
+    {
+        // Arrange
+        await using SimulatedCompany company = await SimulatedCompany.Start(CancellationToken);
+        await company.Behave("ReduceSilently", times: 1, CancellationToken);
+
+        await using (FunctionsApp crashingApp = await StartWithCompany(company))
+        {
+            await crashingApp.Client.SendRequest(eventId, amountMw: 50);
+            await company.WaitForReduction(50, CancellationToken);
+        } // Kills the process while it waits for the answer, so nothing can be saved or cleaned up.
+
+        // Act
+        await using FunctionsApp restartedApp = await StartWithCompany(company);
+        DispatchAnswer dispatch = await restartedApp.Client.WaitForStatus(eventId, "Completed");
+
+        // Assert
+        CompanyReport report = await company.GetReport(CancellationToken);
+        Assert.Equal(50, report.ReducedMw);
+        Assert.Equal(50, dispatch.ConfirmedMw);
+        InstructionAnswer instruction = Assert.Single(dispatch.Instructions!);
+        Assert.Equal(
+            [instruction.InstructionId, instruction.InstructionId], report.Received.Select(received => received.InstructionId));
+        Assert.Equal(["Sent", "Accepted"], instruction.History.Select(entry => entry.NewStatus));
+        Assert.Equal(["Requested", "InProgress", "Completed"], dispatch.History!.Select(entry => entry.NewStatus));
+    }
+
+    private static Task<FunctionsApp> StartWithCompany(SimulatedCompany company) =>
+        FunctionsApp.StartWithCompany(TaskHub, company.Url, CancellationToken);
+
     private Task<FunctionsApp> StartWithDatabase() =>
-        FunctionsApp.StartWithCompany(TaskHub, otherApp.Company.Url, CancellationToken);
+        StartWithCompany(otherApp.Company);
 }

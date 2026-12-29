@@ -2,7 +2,7 @@
 
 Takes a grid operator's request to use less power, sends instructions to large power users, and records what they confirmed. A practice project for production-style error handling; all companies and data are invented.
 
-> **Status: one simulated company gets an instruction, again if it stays silent, and its answer decides how the dispatch ends.** Next is step 2 of the roadmap in `README.md`.
+> **Status: one simulated company gets an instruction, again if it stays silent, and its answer decides how the dispatch ends, also after a crash.** Next is step 2 of the roadmap in `README.md`.
 
 ## Repository map
 
