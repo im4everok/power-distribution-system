@@ -23,11 +23,30 @@ function New-Password {
     return [BitConverter]::ToString($bytes).Replace('-', '').ToLowerInvariant() + 'Aa1'
 }
 
+# Settings that were added to the example after local.settings.json was created. Existing values stay as they are.
+function Add-NewSettings {
+    $settings = Get-Content $settingsFile -Raw | ConvertFrom-Json
+    $example = Get-Content $settingsExample -Raw | ConvertFrom-Json
+    $newSettings = @($example.Values.PSObject.Properties | Where-Object { -not $settings.Values.PSObject.Properties[$_.Name] })
+
+    if ($newSettings.Count -eq 0) {
+        return
+    }
+
+    foreach ($setting in $newSettings) {
+        $settings.Values | Add-Member -NotePropertyName $setting.Name -NotePropertyValue $setting.Value
+        Write-Host "Added $($setting.Name) to local.settings.json."
+    }
+
+    [IO.File]::WriteAllText($settingsFile, ($settings | ConvertTo-Json -Depth 10))
+}
+
 function Initialize-Settings {
     $hasPassword = Test-Path $passwordFile
     $hasSettings = Test-Path $settingsFile
 
     if ($hasPassword -and $hasSettings) {
+        Add-NewSettings
         return
     }
 

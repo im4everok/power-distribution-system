@@ -7,8 +7,8 @@ reduction was confirmed.
 It is built to learn production-style error handling: what to do when a company doesn't answer, a message arrives twice or
 the app crashes halfway. All companies, rules and data are invented.
 
-**Status:** a request over HTTP becomes a saved dispatch with a history, and is handled only once. No company is contacted
-yet: that comes next.
+**Status:** a request over HTTP becomes a saved dispatch, one simulated company gets an instruction, and its answer decides how
+the dispatch ends. An instruction without a usable answer isn't sent again yet: that comes next.
 
 ## Roadmap
 
@@ -27,8 +27,12 @@ when too much reduction was confirmed.
 
 - "Accepted" means that a company agreed to reduce. Nothing checks a meter to see whether it did.
 - A surplus is recorded and shown to the operator, but not corrected automatically.
+- An instruction is sent once. Without a usable answer it stays `Unknown` and its dispatch `InProgress`, and nothing in the app
+  can settle it yet.
 - When the database is down for longer than 15 to 40 seconds, saving is given up: the status becomes `NotSaved`, nothing is sent
   to a company, and the operator has to send the request again with a new `eventId`.
+- When the database fails right after that, the dispatch can stay `Requested`, also with nothing sent. The log says so. Once a
+  company has answered, saving the answer is tried for about an hour.
 - Everything runs locally on emulators. There is no sign-in, UI, SOAP input, payment, long-term archive or Azure deployment.
 
 ## How to run
@@ -41,15 +45,25 @@ cd src/Dispatch.Functions
 func start                     # the app, on http://localhost:7071
 ```
 
+In a second window, start the company that gets the instructions:
+
+```powershell
+dotnet run --project src/CompanySimulator     # on http://localhost:7080; forgets everything when it stops
+```
+
 The first run creates `deploy/.env` and `src/Dispatch.Functions/local.settings.json` with a random database password. Both are
-git-ignored; the example files next to them show what they contain. Then try, in a second window:
+git-ignored; the example files next to them show what they contain. After an update, run `./start.ps1` again: it adds new tables
+and settings. Then try, in a third window:
 
 ```powershell
 Invoke-RestMethod http://localhost:7071/api/health                  # is the database reachable?
 
 $request = '{ "eventId": "evt-1", "amountMw": 50, "startTimeUtc": "2027-01-15T17:00:00Z", "endTimeUtc": "2027-01-15T19:00:00Z" }'
 Invoke-RestMethod http://localhost:7071/api/dispatches -Method Post -ContentType application/json -Body $request
-Invoke-RestMethod http://localhost:7071/api/dispatches/evt-1 | ConvertTo-Json   # the status and the history
+Invoke-RestMethod http://localhost:7071/api/dispatches/evt-1 | ConvertTo-Json -Depth 5   # the status, the answer and the history
+
+Invoke-RestMethod http://localhost:7080/instructions              # what the company received, and really reduced
+Invoke-RestMethod http://localhost:7080/behaviour/Refuse -Method Put     # what it does from now on
 ```
 
 | Answer to `POST` | Meaning | What to do |
@@ -59,7 +73,15 @@ Invoke-RestMethod http://localhost:7071/api/dispatches/evt-1 | ConvertTo-Json   
 | 409 | This `eventId` was already received, so nothing changed | Read the status |
 | 500, or no answer | It may or may not have been received | Send it again with the **same** `eventId` |
 
-The status is `Received` until the dispatch is saved, and `Requested` after that. Capitals make no difference in an `eventId`.
+| Behaviour of the company | Instruction | Dispatch |
+|---|---|---|
+| `Accept` (at the start) | `Accepted` | `Completed` |
+| `AcceptPart`: half of the amount | `Accepted` | `PartiallyCompleted` |
+| `Refuse` | `Rejected` | `Failed` |
+| `AcceptTooMuch`, `Fail` (HTTP 503) or `StaySilent` | `Unknown`; the history and the log say why | Stays `InProgress` |
+
+Use a new `eventId` for every try. The status is `Received` until the dispatch is saved, and `Requested` until the instruction is
+sent. Capitals make no difference in an `eventId`.
 <http://localhost:8082> shows the workflows.
 
 | Task | Command, from the root folder |

@@ -22,10 +22,11 @@ public class DispatchRecoveryTests(RunningApp otherApp)
 
         // Act
         await using FunctionsApp restartedApp = await StartWithDatabase();
-        DispatchAnswer dispatch = await restartedApp.Client.WaitForStatus(eventId, "Requested");
+        DispatchAnswer dispatch = await restartedApp.Client.WaitForStatus(eventId, "Completed");
 
         // Assert
-        Assert.Single(dispatch.History!);
+        Assert.Equal(["Requested", "InProgress", "Completed"], dispatch.History!.Select(entry => entry.NewStatus));
+        Assert.Single(dispatch.Instructions!);
     }
 
     [Fact]
@@ -36,7 +37,7 @@ public class DispatchRecoveryTests(RunningApp otherApp)
         {
             await failingApp.Client.SendRequest(eventId);
             await failingApp.WaitForOutput($"Unexpected error in SaveDispatchActivity for event {eventId}", CancellationToken);
-            await failingApp.WaitForOutput($"Dispatch {eventId} could not be saved", CancellationToken);
+            await failingApp.WaitForOutput($"Dispatch {eventId} stopped: SaveDispatchActivity failed", CancellationToken);
         }
 
         // Act
@@ -49,24 +50,28 @@ public class DispatchRecoveryTests(RunningApp otherApp)
     }
 
     [Fact]
-    public async Task Receive_DispatchAlreadySavedByAnEarlierRun_SavesNothingTwice()
+    public async Task Receive_DispatchAlreadySavedByAnEarlierRun_ChangesNothingAndContactsNoCompany()
     {
         // Arrange
         await otherApp.Client.SendRequest(eventId, amountMw: 50);
-        await otherApp.Client.WaitForStatus(eventId, "Requested");
+        await otherApp.Client.WaitForStatus(eventId, "Completed");
 
         // Act: this app has its own task hub, so it doesn't know the ID and runs the save step again.
         await using FunctionsApp app = await StartWithDatabase();
-        HttpStatusCode answer = await app.Client.SendRequest(eventId, amountMw: 70);
+        HttpStatusCode answer = await app.Client.SendRequest(eventId, amountMw: 71.234m);
         await app.WaitForOutput($"Dispatch {eventId} was already saved", CancellationToken);
+        await app.WaitForOutput($"Dispatch {eventId} can't go from Completed to InProgress", CancellationToken);
 
         // Assert
         Assert.Equal(HttpStatusCode.Accepted, answer);
         DispatchAnswer dispatch = await app.Client.GetDispatch(eventId);
         Assert.Equal(50, dispatch.AmountMw);
-        Assert.Single(dispatch.History!);
+        Assert.Equal(["Requested", "InProgress", "Completed"], dispatch.History!.Select(entry => entry.NewStatus));
+        Assert.Single(dispatch.Instructions!);
+        CompanyReport report = await otherApp.Company.GetReport(CancellationToken);
+        Assert.DoesNotContain(report.Received, instruction => instruction.AmountMw == 71.234m);
     }
 
-    private static Task<FunctionsApp> StartWithDatabase() =>
-        FunctionsApp.Start(new Dictionary<string, string> { ["TASKHUB_NAME"] = TaskHub }, CancellationToken);
+    private Task<FunctionsApp> StartWithDatabase() =>
+        FunctionsApp.StartWithCompany(TaskHub, otherApp.Company.Url, CancellationToken);
 }

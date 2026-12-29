@@ -22,6 +22,42 @@ namespace Dispatch.Functions.Database.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Dispatch.Domain.Dispatches.CompanyInstruction", b =>
+                {
+                    b.Property<Guid>("InstructionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("AmountMw")
+                        .HasPrecision(9, 3)
+                        .HasColumnType("decimal(9,3)");
+
+                    b.Property<string>("Company")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<decimal>("ConfirmedMw")
+                        .HasPrecision(9, 3)
+                        .HasColumnType("decimal(9,3)");
+
+                    b.Property<string>("EventId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Status")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("InstructionId");
+
+                    b.HasIndex("EventId");
+
+                    b.ToTable("Instructions", (string)null);
+                });
+
             modelBuilder.Entity("Dispatch.Domain.Dispatches.ReductionDispatch", b =>
                 {
                     b.Property<string>("EventId")
@@ -39,6 +75,7 @@ namespace Dispatch.Functions.Database.Migrations
                         .HasColumnType("datetimeoffset");
 
                     b.Property<string>("Status")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
@@ -48,7 +85,7 @@ namespace Dispatch.Functions.Database.Migrations
                     b.ToTable("Dispatches");
                 });
 
-            modelBuilder.Entity("Dispatch.Domain.Dispatches.StatusChange", b =>
+            modelBuilder.Entity("Dispatch.Domain.Dispatches.StatusChange<Dispatch.Domain.Dispatches.DispatchStatus>", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -66,7 +103,6 @@ namespace Dispatch.Functions.Database.Migrations
 
                     b.Property<string>("EventId")
                         .IsRequired()
-                        .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("NewStatus")
@@ -90,7 +126,56 @@ namespace Dispatch.Functions.Database.Migrations
                     b.ToTable("StatusChanges", (string)null);
                 });
 
-            modelBuilder.Entity("Dispatch.Domain.Dispatches.StatusChange", b =>
+            modelBuilder.Entity("Dispatch.Domain.Dispatches.StatusChange<Dispatch.Domain.Dispatches.InstructionStatus>", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("ChangedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ChangedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("InstructionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("NewStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("OldStatus")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InstructionId");
+
+                    b.ToTable("InstructionStatusChanges", (string)null);
+                });
+
+            modelBuilder.Entity("Dispatch.Domain.Dispatches.CompanyInstruction", b =>
+                {
+                    b.HasOne("Dispatch.Domain.Dispatches.ReductionDispatch", null)
+                        .WithMany("Instructions")
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Dispatch.Domain.Dispatches.StatusChange<Dispatch.Domain.Dispatches.DispatchStatus>", b =>
                 {
                     b.HasOne("Dispatch.Domain.Dispatches.ReductionDispatch", null)
                         .WithMany("History")
@@ -99,9 +184,25 @@ namespace Dispatch.Functions.Database.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Dispatch.Domain.Dispatches.StatusChange<Dispatch.Domain.Dispatches.InstructionStatus>", b =>
+                {
+                    b.HasOne("Dispatch.Domain.Dispatches.CompanyInstruction", null)
+                        .WithMany("History")
+                        .HasForeignKey("InstructionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Dispatch.Domain.Dispatches.CompanyInstruction", b =>
+                {
+                    b.Navigation("History");
+                });
+
             modelBuilder.Entity("Dispatch.Domain.Dispatches.ReductionDispatch", b =>
                 {
                     b.Navigation("History");
+
+                    b.Navigation("Instructions");
                 });
 #pragma warning restore 612, 618
         }

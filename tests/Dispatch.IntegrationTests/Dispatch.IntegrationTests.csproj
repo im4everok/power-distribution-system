@@ -9,7 +9,8 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Only builds the app: the tests start it as a separate process and talk to it over HTTP. -->
+    <!-- Only builds the apps: the tests start them as separate processes and talk to them over HTTP. -->
+    <ProjectReference Include="..\..\src\CompanySimulator\CompanySimulator.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\src\Dispatch.Functions\Dispatch.Functions.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

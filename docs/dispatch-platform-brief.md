@@ -1,7 +1,8 @@
 # Design: demand response dispatch
 
 What the system does and how it handles failure. The build order is the roadmap in the [README](../README.md); the reasons
-are in [decisions.md](decisions.md) and the [ADRs](adr/README.md). Built so far: flow steps 1 and 2, over HTTP.
+are in [decisions.md](decisions.md) and the [ADRs](adr/README.md). Built so far: flow steps 1, 2, 3
+and 5, over HTTP, with one company and one attempt.
 The full version, with separate services, is in [system-design.md](system-design.md).
 
 ## Example
@@ -55,8 +56,11 @@ The goal is that an instruction arrives within 30 seconds of the request, retrie
 | The database is down | Saving is tried 5 times, in 15 to 40 seconds. After that the status is `NotSaved` |
 | The workflow engine is down or hangs | The caller gets an error within 10 seconds, and can safely send the request again |
 | A company refuses | A normal result, not an exception |
+| A company gives an answer that makes no sense, such as more MW than asked | Unknown, with the reason in the history and a warning in the log. It may have acted |
+| The database is down when a company has answered | Saving is tried for about an hour, because the answer must not get lost |
 | A company is silent or temporarily failing | Unknown, then a limited number of retries with growing waits |
 | Retries run out | It stays Unknown and counts as 0 MW. The company gets no other instruction, and the operator decides |
+| A step is running twice at the same time | Only one of them can save; the other one tries again and finds that it is done |
 | A crash after sending, before saving | The step runs again with the same `instructionId`, and the company acts once |
 | Cancelled while sending | Sending stops. Every company that is Sent, Accepted or Unknown gets a cancellation |
 | Too little is confirmed | Other companies are asked, then the result is PartiallyCompleted |

@@ -6,6 +6,8 @@ internal sealed record DispatchAnswer(
     string Status,
     string? Message,
     decimal? AmountMw,
+    decimal? ConfirmedMw,
     DateTimeOffset? StartTimeUtc,
     DateTimeOffset? EndTimeUtc,
+    IReadOnlyList<InstructionAnswer>? Instructions,
     IReadOnlyList<HistoryEntry>? History);

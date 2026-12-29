@@ -7,7 +7,7 @@ namespace Dispatch.IntegrationTests.Hosting;
 /// <summary>Calls the dispatch endpoints as the grid operator would.</summary>
 internal static class DispatchClient
 {
-    private static readonly TimeSpan SaveTimeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan StatusTimeout = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(100);
 
     private static CancellationToken CancellationToken => TestContext.Current.CancellationToken;
@@ -29,14 +29,21 @@ internal static class DispatchClient
             (await client.GetFromJsonAsync<DispatchAnswer>($"/api/dispatches/{eventId}", CancellationToken))!;
 
         /// <summary>Reads a dispatch until it has the status, and fails when that takes too long.</summary>
-        public async Task<DispatchAnswer> WaitForStatus(string eventId, string status)
+        public Task<DispatchAnswer> WaitForStatus(string eventId, string status) =>
+            client.WaitFor(eventId, dispatch => dispatch.Status == status);
+
+        /// <summary>Reads a dispatch until its only instruction has the status, and fails when that takes too long.</summary>
+        public Task<DispatchAnswer> WaitForInstructionStatus(string eventId, string status) =>
+            client.WaitFor(eventId, dispatch => dispatch.Instructions?.SingleOrDefault()?.Status == status);
+
+        private async Task<DispatchAnswer> WaitFor(string eventId, Predicate<DispatchAnswer> isReached)
         {
             long started = Stopwatch.GetTimestamp();
             DispatchAnswer dispatch = await client.GetDispatch(eventId);
 
-            while (dispatch.Status != status)
+            while (!isReached(dispatch))
             {
-                Assert.True(Stopwatch.GetElapsedTime(started) < SaveTimeout, $"The dispatch is still {dispatch.Status}.");
+                Assert.True(Stopwatch.GetElapsedTime(started) < StatusTimeout, $"The dispatch is still {dispatch}.");
                 await Task.Delay(PollInterval, CancellationToken);
                 dispatch = await client.GetDispatch(eventId);
             }

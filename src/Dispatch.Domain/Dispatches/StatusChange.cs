@@ -1,16 +1,17 @@
 namespace Dispatch.Domain.Dispatches;
 
-/// <summary>One entry in the history of a dispatch. Entries are only added, never changed.</summary>
-public sealed class StatusChange
+/// <summary>One entry in the history of a dispatch or an instruction. Entries are only added, never changed.</summary>
+public sealed class StatusChange<TStatus>
+    where TStatus : struct, Enum
 {
-    internal StatusChange(DispatchStatus? oldStatus, DispatchStatus newStatus, ChangeDetails details)
+    internal StatusChange(TStatus? oldStatus, TStatus newStatus, ChangeDetails details)
         : this(oldStatus, newStatus, details.ChangedAtUtc, details.ChangedBy, details.Reason)
     {
     }
 
     // Entity Framework uses this constructor, and matches the parameters to the properties by name.
     private StatusChange(
-        DispatchStatus? oldStatus, DispatchStatus newStatus, DateTimeOffset changedAtUtc, string changedBy, string reason)
+        TStatus? oldStatus, TStatus newStatus, DateTimeOffset changedAtUtc, string changedBy, string reason)
     {
         OldStatus = oldStatus;
         NewStatus = newStatus;
@@ -20,10 +21,10 @@ public sealed class StatusChange
     }
 
     /// <summary>The status before the change, or <see langword="null"/> for the first entry.</summary>
-    public DispatchStatus? OldStatus { get; }
+    public TStatus? OldStatus { get; }
 
     /// <summary>The status after the change.</summary>
-    public DispatchStatus NewStatus { get; }
+    public TStatus NewStatus { get; }
 
     /// <summary>When the status changed.</summary>
     public DateTimeOffset ChangedAtUtc { get; }

@@ -7,8 +7,10 @@ internal sealed record DispatchView(
     string EventId,
     string Status,
     decimal AmountMw,
+    decimal ConfirmedMw,
     DateTimeOffset StartTimeUtc,
     DateTimeOffset EndTimeUtc,
+    IReadOnlyList<InstructionView> Instructions,
     IReadOnlyList<StatusChangeView> History)
 {
     /// <summary>Converts a dispatch and its history.</summary>
@@ -16,7 +18,9 @@ internal sealed record DispatchView(
         dispatch.EventId,
         dispatch.Status.ToString(),
         dispatch.AmountMw,
+        dispatch.ConfirmedMw,
         dispatch.StartTimeUtc,
         dispatch.EndTimeUtc,
+        dispatch.Instructions.Select(InstructionView.From).ToList(),
         dispatch.History.Select(StatusChangeView.From).ToList());
 }

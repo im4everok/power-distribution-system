@@ -7,6 +7,7 @@ public class DispatchSettingsTests
 {
     [Theory]
     [InlineData("AzureWebJobsStorage")]
+    [InlineData("CompanyApiUrl")]
     [InlineData("DURABLE_TASK_SCHEDULER_CONNECTION_STRING")]
     [InlineData("SqlConnectionString")]
     [InlineData("TASKHUB_NAME")]
@@ -86,9 +87,27 @@ public class DispatchSettingsTests
         Assert.Equal("Server=example", settings.SqlConnectionString);
     }
 
+    [Theory]
+    [InlineData("localhost:7080")]
+    [InlineData("/instructions")]
+    public void Read_CompanyApiUrlIsNoFullAddress_NamesThatSetting(string unusableUrl)
+    {
+        // Arrange
+        Dictionary<string, string?> values = CompleteSettings();
+        values["CompanyApiUrl"] = unusableUrl;
+
+        // Act
+        Exception? exception = Record.Exception(() => DispatchSettings.Read(ConfigurationWith(values)));
+
+        // Assert
+        InvalidOperationException error = Assert.IsType<InvalidOperationException>(exception);
+        Assert.Contains("CompanyApiUrl", error.Message, StringComparison.Ordinal);
+    }
+
     private static Dictionary<string, string?> CompleteSettings() => new()
     {
         ["AzureWebJobsStorage"] = "storage",
+        ["CompanyApiUrl"] = "http://company.example",
         ["DURABLE_TASK_SCHEDULER_CONNECTION_STRING"] = "scheduler",
         ["SqlConnectionString"] = "database",
         ["TASKHUB_NAME"] = "hub",

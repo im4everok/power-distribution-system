@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/CompanySimulator/CompanySimulator.csproj" />
     <Project Path="src/Dispatch.Domain/Dispatch.Domain.csproj" />
     <Project Path="src/Dispatch.Functions/Dispatch.Functions.csproj" />
   </Folder>

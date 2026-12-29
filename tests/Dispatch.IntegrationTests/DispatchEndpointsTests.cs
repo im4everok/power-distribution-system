@@ -18,7 +18,7 @@ public class DispatchEndpointsTests(RunningApp app)
 
         // Act
         HttpStatusCode answer = await app.Client.SendRequest(eventId, amountMw: 12.345m);
-        DispatchAnswer dispatch = await app.Client.WaitForStatus(eventId, "Requested");
+        DispatchAnswer dispatch = await app.Client.WaitForStatus(eventId, "Completed");
 
         // Assert
         Assert.Equal(HttpStatusCode.Accepted, answer);
@@ -26,7 +26,7 @@ public class DispatchEndpointsTests(RunningApp app)
         Assert.Equal(12.345m, dispatch.AmountMw);
         Assert.Equal(new DateTimeOffset(2026, 1, 15, 17, 0, 0, TimeSpan.Zero), dispatch.StartTimeUtc);
         Assert.Equal(new DateTimeOffset(2026, 1, 15, 19, 0, 0, TimeSpan.Zero), dispatch.EndTimeUtc);
-        HistoryEntry entry = Assert.Single(dispatch.History!);
+        HistoryEntry entry = dispatch.History![0];
         Assert.Null(entry.OldStatus);
         Assert.Equal("Requested", entry.NewStatus);
         Assert.Equal("Grid operator", entry.ChangedBy);
@@ -59,8 +59,9 @@ public class DispatchEndpointsTests(RunningApp app)
         // Assert
         Assert.Single(answers, HttpStatusCode.Accepted);
         Assert.Equal(7, answers.Count(answer => answer == HttpStatusCode.Conflict));
-        DispatchAnswer dispatch = await app.Client.WaitForStatus(eventId, "Requested");
-        Assert.Single(dispatch.History!);
+        DispatchAnswer dispatch = await app.Client.WaitForStatus(eventId, "Completed");
+        Assert.Equal(["Requested", "InProgress", "Completed"], dispatch.History!.Select(entry => entry.NewStatus));
+        Assert.Single(dispatch.Instructions!);
     }
 
     [Fact]
@@ -68,7 +69,7 @@ public class DispatchEndpointsTests(RunningApp app)
     {
         // Arrange
         await app.Client.SendRequest(eventId, amountMw: 50);
-        await app.Client.WaitForStatus(eventId, "Requested");
+        await app.Client.WaitForStatus(eventId, "Completed");
 
         // Act
         HttpStatusCode secondAnswer = await app.Client.SendRequest(eventId, amountMw: 70);
@@ -77,7 +78,8 @@ public class DispatchEndpointsTests(RunningApp app)
         Assert.Equal(HttpStatusCode.Conflict, secondAnswer);
         DispatchAnswer dispatch = await app.Client.GetDispatch(eventId);
         Assert.Equal(50, dispatch.AmountMw);
-        Assert.Single(dispatch.History!);
+        Assert.Equal(["Requested", "InProgress", "Completed"], dispatch.History!.Select(entry => entry.NewStatus));
+        Assert.Single(dispatch.Instructions!);
     }
 
     [Fact]
@@ -85,7 +87,7 @@ public class DispatchEndpointsTests(RunningApp app)
     {
         // Arrange
         await app.Client.SendRequest($"a{eventId}", amountMw: 10);
-        await app.Client.WaitForStatus($"a{eventId}", "Requested");
+        await app.Client.WaitForStatus($"a{eventId}", "Completed");
 
         // Act
         HttpStatusCode secondAnswer = await app.Client.SendRequest($"A{eventId}", amountMw: 20);

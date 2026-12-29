@@ -15,7 +15,7 @@ public class ReductionDispatchTests
 
         // Assert
         Assert.Equal(DispatchStatus.Requested, dispatch.Status);
-        StatusChange entry = Assert.Single(dispatch.History);
+        StatusChange<DispatchStatus> entry = Assert.Single(dispatch.History);
         Assert.Null(entry.OldStatus);
         Assert.Equal(DispatchStatus.Requested, entry.NewStatus);
         Assert.Equal(ReceivedAt, entry.ChangedAtUtc);
@@ -54,7 +54,7 @@ public class ReductionDispatchTests
         dispatch.ChangeStatus(DispatchStatus.InProgress, Details);
 
         // Assert
-        StatusChange entry = dispatch.History[^1];
+        StatusChange<DispatchStatus> entry = dispatch.History[^1];
         Assert.Equal(DispatchStatus.Requested, entry.OldStatus);
         Assert.Equal(DispatchStatus.InProgress, entry.NewStatus);
         Assert.Equal(ReceivedAt.AddMinutes(1), entry.ChangedAtUtc);
