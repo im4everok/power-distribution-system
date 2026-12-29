@@ -78,11 +78,21 @@ if ($LASTEXITCODE -ne 0) {
 Wait-Port 'Durable Task Scheduler emulator' 8080
 Wait-Port 'Azurite' 10000
 
-# Sent through standard input, because Windows PowerShell changes the quotes in arguments.
-"IF DB_ID('Dispatch') IS NULL CREATE DATABASE Dispatch;`nGO" |
-    docker compose -f $composeFile exec -T sqlserver bash -c '/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P $MSSQL_SA_PASSWORD -b'
-if ($LASTEXITCODE -ne 0) {
-    throw 'SQL Server runs, but the database could not be created.'
+# Creates the database if needed, and the tables that are missing. The tool reads the connection string from the environment.
+$env:SqlConnectionString = (Get-Content $settingsFile -Raw | ConvertFrom-Json).Values.SqlConnectionString
+Push-Location $PSScriptRoot
+try {
+    dotnet tool restore
+    if ($LASTEXITCODE -eq 0) {
+        dotnet ef database update --project src/Dispatch.Functions
+    }
+    if ($LASTEXITCODE -ne 0) {
+        throw 'SQL Server runs, but the database could not be updated. If the app is running, stop it and try again.'
+    }
+}
+finally {
+    Pop-Location
+    Remove-Item Env:SqlConnectionString
 }
 
 Write-Host 'Ready: SQL Server, Durable Task Scheduler emulator (dashboard on http://localhost:8082) and Azurite.'

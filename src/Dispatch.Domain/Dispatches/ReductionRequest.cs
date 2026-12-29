@@ -1,0 +1,14 @@
+namespace Dispatch.Domain.Dispatches;
+
+/// <summary>A validated request to use less power for some time.</summary>
+/// <param name="EventId">Chosen by the grid operator, and the same when the request is sent again.</param>
+/// <param name="AmountMw">How much less power to use, in megawatts.</param>
+/// <param name="StartTimeUtc">When the reduction starts.</param>
+/// <param name="EndTimeUtc">When the reduction ends.</param>
+/// <param name="ReceivedAtUtc">When this system received the request.</param>
+public sealed record ReductionRequest(
+    string EventId,
+    decimal AmountMw,
+    DateTimeOffset StartTimeUtc,
+    DateTimeOffset EndTimeUtc,
+    DateTimeOffset ReceivedAtUtc);

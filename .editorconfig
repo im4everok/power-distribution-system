@@ -32,6 +32,7 @@ csharp_style_expression_bodied_properties = when_on_single_line:suggestion
 
 # Plain ILogger message templates are the convention here (.claude/rules/coding-standards.md)
 dotnet_diagnostic.CA1848.severity = none
+dotnet_diagnostic.CA1873.severity = none
 
 # Private fields are camelCase without a prefix (AV1702, AV1705)
 dotnet_naming_symbols.private_fields.applicable_kinds = field
@@ -52,3 +53,7 @@ dotnet_naming_rule.constants_are_pascal_case.severity = suggestion
 [tests/**.cs]
 # Test names are MethodUnderTest_Scenario_ExpectedBehavior (.claude/rules/coding-standards.md)
 dotnet_diagnostic.CA1707.severity = none
+
+[**/Migrations/*.cs]
+# Written by "dotnet ef migrations add"
+generated_code = true

@@ -9,6 +9,7 @@ namespace Dispatch.IntegrationTests.Hosting;
 internal sealed class FunctionsApp : IAsyncDisposable
 {
     private static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(90);
+    private static readonly TimeSpan OutputTimeout = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(300);
 
     private readonly Process process;
@@ -68,6 +69,35 @@ internal sealed class FunctionsApp : IAsyncDisposable
         {
             await app.DisposeAsync();
             throw;
+        }
+    }
+
+    /// <summary>Starts the app with a database address where nothing listens, and waits until it accepts requests.</summary>
+    public static Task<FunctionsApp> StartWithoutDatabase(string taskHub, CancellationToken cancellationToken)
+    {
+        const string nothingListensHere = "Server=127.0.0.1,1;Database=Dispatch;User ID=sa;Password=wrong;Connect Timeout=3";
+        var settings = new Dictionary<string, string>
+        {
+            ["TASKHUB_NAME"] = taskHub,
+            ["SqlConnectionString"] = nothingListensHere,
+        };
+
+        return Start(settings, cancellationToken);
+    }
+
+    /// <summary>Waits until the app has written the text to the console, and fails when that takes too long.</summary>
+    public async Task WaitForOutput(string text, CancellationToken cancellationToken)
+    {
+        long started = Stopwatch.GetTimestamp();
+
+        while (!Output.Contains(text, StringComparison.Ordinal))
+        {
+            if (Stopwatch.GetElapsedTime(started) > OutputTimeout)
+            {
+                throw new TimeoutException($"The app didn't write '{text}' within {OutputTimeout}. Its output:\n{Output}");
+            }
+
+            await Task.Delay(PollInterval, cancellationToken);
         }
     }
 

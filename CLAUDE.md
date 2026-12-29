@@ -2,12 +2,12 @@
 
 Takes a grid operator's request to use less power, sends instructions to large power users, and records what they confirmed. A practice project for production-style error handling; all companies and data are invented.
 
-> **Status: the local environment runs, with an almost empty app.** Next is step 1 of the roadmap in `README.md`.
+> **Status: a request over HTTP becomes a saved dispatch.** Next is sending an instruction to one company, in step 1 of the roadmap in `README.md`.
 
 ## Repository map
 
-- `src/Dispatch.Functions/`: the Azure Functions app. Now settings, database connection, health check and a test workflow (`Ping/`); later the dispatch workflow and company API adapter.
-- `src/Dispatch.Domain/` (not yet): statuses, allowed changes and allocation, in plain C#.
+- `src/Dispatch.Functions/`: the Azure Functions app. `Dispatches/` (endpoints, workflow, save step), `Database/` (with migrations), `Errors/`, settings, health check and a test workflow (`Ping/`); later the company API adapter.
+- `src/Dispatch.Domain/`: the dispatch, its statuses and allowed changes, in plain C#; later the allocation.
 - `src/CompanySimulator/` (not yet): plays the companies, and fails on demand.
 - `tests/Dispatch.UnitTests/`, `tests/Dispatch.IntegrationTests/`: see `.claude/rules/testing.md`.
 - `start.ps1`, `deploy/docker-compose.yml`: SQL Server and the emulators.
@@ -22,6 +22,7 @@ Takes a grid operator's request to use less power, sends instructions to large p
 |---|---|
 | Start the containers | `./start.ps1` (PowerShell; needs Docker) |
 | Build | `dotnet build Dispatch.slnx` |
+| Add a migration | `dotnet ef migrations add <Name> --project src/Dispatch.Functions --output-dir Database/Migrations`, then `./start.ps1` |
 | Unit tests | `dotnet test --project tests/Dispatch.UnitTests` |
 | Integration tests | `dotnet test --project tests/Dispatch.IntegrationTests` (needs the containers and Core Tools v4) |
 | Run | `func start` in `src/Dispatch.Functions` |

@@ -15,3 +15,5 @@ edit its row: git keeps the old text. Numbers aren't reused, so a missing one wa
 | D-08 | Only the workflow retries calls to companies; the HTTP client doesn't. | Retries in two places multiply, and make it unclear who sent what. |
 | D-09 | The workflow handles a shortfall itself. The broker only carries requests in; no events are published. | The workflow already knows the target, the replies and the time left. An event to ourselves adds delay and possible duplicates, and nobody else needs one yet. |
 | D-10 | Tests that need Docker fail when it is off; they are never skipped. | A skipped test looks like a passing run. |
+| D-11 | EF Core migrations create the tables. `start.ps1` applies them with the `dotnet-ef` tool, pinned in `dotnet-tools.json`; the app doesn't. | The tables change together with the code. The app can then start while the database is down, and says so in its health check. |
+| D-12 | A repeated `eventId` always gets a 409, also when the request is identical. | It is the simplest, and a changed amount is never silently ignored. The sender has to read it as "already received", not as a failure. |

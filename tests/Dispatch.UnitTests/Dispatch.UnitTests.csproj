@@ -9,6 +9,7 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Dispatch.Domain\Dispatch.Domain.csproj" />
     <ProjectReference Include="..\..\src\Dispatch.Functions\Dispatch.Functions.csproj" />
   </ItemGroup>
 </Project>

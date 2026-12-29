@@ -1,7 +1,7 @@
 # Design: demand response dispatch
 
 What the system does and how it handles failure. The build order is the roadmap in the [README](../README.md); the reasons
-are in [decisions.md](decisions.md) and the [ADRs](adr/README.md). Only the local environment is built so far.
+are in [decisions.md](decisions.md) and the [ADRs](adr/README.md). Built so far: flow steps 1 and 2, over HTTP.
 The full version, with separate services, is in [system-design.md](system-design.md).
 
 ## Example
@@ -50,7 +50,10 @@ The goal is that an instruction arrives within 30 seconds of the request, retrie
 | What goes wrong | What happens |
 |---|---|
 | Invalid request | A clear 400 error; nothing is saved or started |
-| The same request twice | The second one doesn't start a second dispatch |
+| The same request twice | The second one gets a 409 and changes nothing |
+| The app stops after accepting a request | The workflow continues after a restart and saves the dispatch |
+| The database is down | Saving is tried 5 times, in 15 to 40 seconds. After that the status is `NotSaved` |
+| The workflow engine is down or hangs | The caller gets an error within 10 seconds, and can safely send the request again |
 | A company refuses | A normal result, not an exception |
 | A company is silent or temporarily failing | Unknown, then a limited number of retries with growing waits |
 | Retries run out | It stays Unknown and counts as 0 MW. The company gets no other instruction, and the operator decides |

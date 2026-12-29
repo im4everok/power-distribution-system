@@ -24,7 +24,7 @@ services:
     image: mcr.microsoft.com/dts/dts-emulator@sha256:e85c1dff91544917c64bba4c8084444106d62e842f190b5c1fa0f5ecfcf046a3
     environment:
       # One hub for the app, the others for the tests, so that they don't take each other's work.
-      DTS_TASK_HUB_NAMES: dispatch,tests,tests-no-database
+      DTS_TASK_HUB_NAMES: dispatch,tests,tests-no-database,tests-recovery
     ports:
       - "127.0.0.1:8080:8080"
       - "127.0.0.1:8082:8082"

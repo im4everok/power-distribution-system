@@ -7,8 +7,8 @@ reduction was confirmed.
 It is built to learn production-style error handling: what to do when a company doesn't answer, a message arrives twice or
 the app crashes halfway. All companies, rules and data are invented.
 
-**Status:** the local environment runs, with an almost empty app: a health check and a small test workflow. The dispatch
-itself comes next.
+**Status:** a request over HTTP becomes a saved dispatch with a history, and is handled only once. No company is contacted
+yet: that comes next.
 
 ## Roadmap
 
@@ -27,6 +27,8 @@ when too much reduction was confirmed.
 
 - "Accepted" means that a company agreed to reduce. Nothing checks a meter to see whether it did.
 - A surplus is recorded and shown to the operator, but not corrected automatically.
+- When the database is down for longer than 15 to 40 seconds, saving is given up: the status becomes `NotSaved`, nothing is sent
+  to a company, and the operator has to send the request again with a new `eventId`.
 - Everything runs locally on emulators. There is no sign-in, UI, SOAP input, payment, long-term archive or Azure deployment.
 
 ## How to run
@@ -34,7 +36,7 @@ when too much reduction was confirmed.
 You need the .NET 10 SDK, Docker with at least 4 GB of memory, and Azure Functions Core Tools v4.
 
 ```powershell
-./start.ps1                    # SQL Server and the emulators; waits until they are ready
+./start.ps1                    # SQL Server, the emulators and the tables; waits until they are ready
 cd src/Dispatch.Functions
 func start                     # the app, on http://localhost:7071
 ```
@@ -44,11 +46,21 @@ git-ignored; the example files next to them show what they contain. Then try, in
 
 ```powershell
 Invoke-RestMethod http://localhost:7071/api/health                  # is the database reachable?
-Invoke-RestMethod http://localhost:7071/api/ping/my-id -Method Post  # start a workflow
-Invoke-RestMethod http://localhost:7071/api/ping/my-id               # see its result
+
+$request = '{ "eventId": "evt-1", "amountMw": 50, "startTimeUtc": "2027-01-15T17:00:00Z", "endTimeUtc": "2027-01-15T19:00:00Z" }'
+Invoke-RestMethod http://localhost:7071/api/dispatches -Method Post -ContentType application/json -Body $request
+Invoke-RestMethod http://localhost:7071/api/dispatches/evt-1 | ConvertTo-Json   # the status and the history
 ```
 
-<http://localhost:8082> shows the workflows. Starting `my-id` again gives a 409 error: an ID works only once.
+| Answer to `POST` | Meaning | What to do |
+|---|---|---|
+| 202 | Received; the work continues in the background | Read the status |
+| 400 | Something in the request is wrong, and the answer names it | Correct it and send it again |
+| 409 | This `eventId` was already received, so nothing changed | Read the status |
+| 500, or no answer | It may or may not have been received | Send it again with the **same** `eventId` |
+
+The status is `Received` until the dispatch is saved, and `Requested` after that. Capitals make no difference in an `eventId`.
+<http://localhost:8082> shows the workflows.
 
 | Task | Command, from the root folder |
 |---|---|
