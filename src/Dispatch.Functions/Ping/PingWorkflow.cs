@@ -1,3 +1,4 @@
+using Dispatch.Infrastructure.Workflows;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.DurableTask;
 
@@ -7,7 +8,7 @@ namespace Dispatch.Functions.Ping;
 public sealed class PingWorkflow
 {
     /// <summary>Runs one activity and returns its answer.</summary>
-    [Function(nameof(PingWorkflow))]
+    [Function(WorkflowNames.Ping)]
     public static Task<string> Run([OrchestrationTrigger] TaskOrchestrationContext context) =>
         context.CallActivityAsync<string>(nameof(PingActivity));
 }

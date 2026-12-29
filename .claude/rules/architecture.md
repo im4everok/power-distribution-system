@@ -6,18 +6,22 @@ What to do. Reasons are in the linked ADRs (`docs/adr/`) and decisions (D-xx, `d
 
 Rules with `paths:` load only once a matching file is touched, which is too late for the first file. Read them yourself **before planning** work in:
 
-- `src/Dispatch.Functions/`: `.claude/rules/workflows.md`.
+- `src/Dispatch.Functions/`, `src/Dispatch.Api/`: `.claude/rules/workflows.md`.
 
 ## Structure
 
-- `Dispatch.Functions` may use `Dispatch.Domain`. `Dispatch.Domain` uses no other project and no infrastructure packages.
-- `CompanySimulator` shares no code with the other two: they only meet over HTTP.
+- `Dispatch.Api` and `Dispatch.Functions` may use `Dispatch.Infrastructure` and `Dispatch.Domain`, but not each other. They meet
+  through the workflow engine and the database.
+- `Dispatch.Api` only reads the database. Only a workflow changes a dispatch (ADR 0004).
+- `Dispatch.Domain` uses no other project and no infrastructure packages.
+- `CompanySimulator` shares no code with the others: they only meet over HTTP.
 - Use a folder per feature inside a project. Don't add a project without a recorded decision (D-04).
 - Entry points (endpoints, commands, UI) hold no business logic: they map input to one call and map the result back.
 
 ## External services
 
-- Company APIs (the simulator), SQL Server and Service Bus (step 2). Their code lives in `Dispatch.Functions`, each in its own folder.
+- Company APIs (the simulator) in `Dispatch.Functions`, SQL Server in `Dispatch.Infrastructure`, and Service Bus (step 2). Each has its
+  own folder.
 - Their types and quirks stay inside their own adapter.
 - What comes from outside is untrusted: validate it before use.
 
@@ -30,7 +34,8 @@ Rules with `paths:` load only once a matching file is touched, which is too late
 ## Configuration and logging
 
 - Check required settings at startup and stop with a clear message if one is missing.
-- Secrets come from environment variables, or locally from the git-ignored `local.settings.json` and `.env`. Commit an example of each without passwords.
+- Secrets come from environment variables, or locally from the git-ignored `local.settings.json`,
+  `appsettings.Development.json` and `.env`. Commit an example of each without passwords.
 - Never log secrets or the content that users submit.
 
 ## Out of scope

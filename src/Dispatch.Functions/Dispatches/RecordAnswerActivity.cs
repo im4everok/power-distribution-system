@@ -1,6 +1,6 @@
 using Dispatch.Domain.Dispatches;
-using Dispatch.Functions.Database;
 using Dispatch.Functions.Errors;
+using Dispatch.Infrastructure.Database;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Extensions.Logging;
 

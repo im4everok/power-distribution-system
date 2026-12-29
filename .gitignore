@@ -488,6 +488,7 @@ $RECYCLE.BIN/
 .env.*
 !.env.example
 local.settings.json
+appsettings.Development.json
 
 # Private notes
 vacancy.md

@@ -2,19 +2,17 @@ using System.Diagnostics;
 
 namespace Dispatch.IntegrationTests.Hosting;
 
-/// <summary>The real app, running in its own process through Azure Functions Core Tools.</summary>
+/// <summary>The real app that runs the workflows, in its own process through Azure Functions Core Tools.</summary>
 internal sealed class FunctionsApp : IAsyncDisposable
 {
     private readonly AppProcess process;
+    private readonly HttpClient client;
 
     private FunctionsApp(AppProcess process, int port)
     {
         this.process = process;
-        Client = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}") };
+        client = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}") };
     }
-
-    /// <summary>Calls the app.</summary>
-    public HttpClient Client { get; }
 
     /// <summary>Everything that the app has written to the console so far.</summary>
     public string Output => process.Output;
@@ -35,7 +33,7 @@ internal sealed class FunctionsApp : IAsyncDisposable
         return new FunctionsApp(AppProcess.Start(startInfo), port);
     }
 
-    /// <summary>Starts the app and waits until it accepts requests.</summary>
+    /// <summary>Starts the app and waits until it can run workflows.</summary>
     public static async Task<FunctionsApp> Start(
         IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken)
     {
@@ -53,32 +51,6 @@ internal sealed class FunctionsApp : IAsyncDisposable
         }
     }
 
-    /// <summary>Starts the app so that it sends its instructions to this company, and waits until it accepts requests.</summary>
-    public static Task<FunctionsApp> StartWithCompany(
-        string taskHub, Uri companyApiUrl, CancellationToken cancellationToken)
-    {
-        var settings = new Dictionary<string, string>
-        {
-            ["TASKHUB_NAME"] = taskHub,
-            ["CompanyApiUrl"] = companyApiUrl.ToString(),
-        };
-
-        return Start(settings, cancellationToken);
-    }
-
-    /// <summary>Starts the app with a database address where nothing listens, and waits until it accepts requests.</summary>
-    public static Task<FunctionsApp> StartWithoutDatabase(string taskHub, CancellationToken cancellationToken)
-    {
-        const string nothingListensHere = "Server=127.0.0.1,1;Database=Dispatch;User ID=sa;Password=wrong;Connect Timeout=3";
-        var settings = new Dictionary<string, string>
-        {
-            ["TASKHUB_NAME"] = taskHub,
-            ["SqlConnectionString"] = nothingListensHere,
-        };
-
-        return Start(settings, cancellationToken);
-    }
-
     /// <summary>Waits until the app has written the text to the console, and fails when that takes too long.</summary>
     public Task WaitForOutput(string text, CancellationToken cancellationToken) =>
         process.WaitForOutput(text, cancellationToken);
@@ -89,7 +61,7 @@ internal sealed class FunctionsApp : IAsyncDisposable
     /// <summary>Stops the app, together with the processes that it started.</summary>
     public async ValueTask DisposeAsync()
     {
-        Client.Dispose();
+        client.Dispose();
         await process.DisposeAsync();
     }
 
@@ -108,7 +80,7 @@ internal sealed class FunctionsApp : IAsyncDisposable
 
     private async Task<bool> IsReady(CancellationToken cancellationToken)
     {
-        string status = await Client.GetStringAsync("/admin/host/status", cancellationToken);
+        string status = await client.GetStringAsync("/admin/host/status", cancellationToken);
         return status.Contains("\"Running\"", StringComparison.Ordinal);
     }
 }

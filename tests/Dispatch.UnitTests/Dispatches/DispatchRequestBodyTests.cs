@@ -1,5 +1,5 @@
 using System.Globalization;
-using Dispatch.Functions.Dispatches;
+using Dispatch.Api.Dispatches;
 
 namespace Dispatch.UnitTests.Dispatches;
 

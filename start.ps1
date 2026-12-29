@@ -3,8 +3,8 @@
 Starts SQL Server and the emulators in Docker, and waits until they are ready.
 
 .DESCRIPTION
-On the first run it also creates deploy/.env and src/Dispatch.Functions/local.settings.json with a random database password.
-Both files are git-ignored. It is safe to run again.
+On the first run it also creates three git-ignored files with a random database password: deploy/.env,
+src/Dispatch.Functions/local.settings.json and src/Dispatch.Api/appsettings.Development.json. It is safe to run again.
 #>
 $ErrorActionPreference = 'Stop'
 
@@ -12,6 +12,7 @@ $composeFile = Join-Path $PSScriptRoot 'deploy/docker-compose.yml'
 $passwordFile = Join-Path $PSScriptRoot 'deploy/.env'
 $settingsFile = Join-Path $PSScriptRoot 'src/Dispatch.Functions/local.settings.json'
 $settingsExample = Join-Path $PSScriptRoot 'src/Dispatch.Functions/local.settings.example.json'
+$apiSettingsFile = Join-Path $PSScriptRoot 'src/Dispatch.Api/appsettings.Development.json'
 
 function New-Password {
     $bytes = New-Object byte[] 24
@@ -62,6 +63,18 @@ function Initialize-Settings {
     Write-Host 'Created deploy/.env and local.settings.json with a random password.'
 }
 
+# The API needs three of the same settings. It gets a copy, so that both apps use the same database and workflow engine.
+function Initialize-ApiSettings {
+    if (Test-Path $apiSettingsFile) {
+        return
+    }
+
+    $values = (Get-Content $settingsFile -Raw | ConvertFrom-Json).Values
+    $apiSettings = $values | Select-Object DURABLE_TASK_SCHEDULER_CONNECTION_STRING, TASKHUB_NAME, SqlConnectionString
+    [IO.File]::WriteAllText($apiSettingsFile, ($apiSettings | ConvertTo-Json))
+    Write-Host 'Created appsettings.Development.json for the API.'
+}
+
 function Wait-Port([string] $name, [int] $port) {
     $deadline = (Get-Date).AddSeconds(60)
 
@@ -88,6 +101,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Initialize-Settings
+Initialize-ApiSettings
 
 docker compose -f $composeFile up --detach --wait --wait-timeout 180
 if ($LASTEXITCODE -ne 0) {
@@ -103,7 +117,7 @@ Push-Location $PSScriptRoot
 try {
     dotnet tool restore
     if ($LASTEXITCODE -eq 0) {
-        dotnet ef database update --project src/Dispatch.Functions
+        dotnet ef database update --project src/Dispatch.Infrastructure
     }
     if ($LASTEXITCODE -ne 0) {
         throw 'SQL Server runs, but the database could not be updated. If the app is running, stop it and try again.'

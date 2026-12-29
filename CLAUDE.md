@@ -6,7 +6,9 @@ Takes a grid operator's request to use less power, sends instructions to large p
 
 ## Repository map
 
-- `src/Dispatch.Functions/`: the Azure Functions app. `Dispatches/` (endpoints, workflow, save steps), `Companies/` (the company API adapter), `Database/` (with migrations), `Errors/`, settings, health check and a test workflow (`Ping/`).
+- `src/Dispatch.Api/`: the endpoints for requests, status and decisions, the health check, and a test endpoint (`Ping/`). Starts workflows, never runs them.
+- `src/Dispatch.Functions/`: the Azure Functions app that runs the workflows. `Dispatches/` (workflow, save steps), `Companies/` (the company API adapter), `Errors/`, settings and a test workflow (`Ping/`).
+- `src/Dispatch.Infrastructure/`: what those two share: `Database/` (with migrations), `Workflows/` (names), the check for missing settings.
 - `src/Dispatch.Domain/`: the dispatch, its instructions, their statuses and allowed changes, in plain C#; later the allocation.
 - `src/CompanySimulator/`: plays a company, and refuses, fails or stays silent on demand.
 - `tests/Dispatch.UnitTests/`, `tests/Dispatch.IntegrationTests/`: see `.claude/rules/testing.md`.
@@ -22,10 +24,10 @@ Takes a grid operator's request to use less power, sends instructions to large p
 |---|---|
 | Start the containers | `./start.ps1` (PowerShell; needs Docker) |
 | Build | `dotnet build Dispatch.slnx` |
-| Add a migration | `dotnet ef migrations add <Name> --project src/Dispatch.Functions --output-dir Database/Migrations`, then `./start.ps1` |
+| Add a migration | `dotnet ef migrations add <Name> --project src/Dispatch.Infrastructure --output-dir Database/Migrations`, then `./start.ps1` |
 | Unit tests | `dotnet test --project tests/Dispatch.UnitTests` |
 | Integration tests | `dotnet test --project tests/Dispatch.IntegrationTests` (needs the containers and Core Tools v4) |
-| Run | `func start` in `src/Dispatch.Functions`, and `dotnet run --project src/CompanySimulator` |
+| Run | `dotnet run --project src/Dispatch.Api`, `func start` in `src/Dispatch.Functions`, and `dotnet run --project src/CompanySimulator` |
 
 ## Workflow
 
@@ -45,8 +47,9 @@ One agent per ticket, test-first where possible.
 
 ## Decisions
 
+- **The architecture is pinned in `docs/adr/`.** When a step needs a choice that the ADRs don't answer, or would go against one, stop and ask before building. Add an open question to "Not decided yet" in `docs/adr/README.md`; never fill it in yourself.
 - Before changing structure, contracts, error handling or dependencies, check `docs/adr/README.md` and `docs/decisions.md`.
-- Record a new choice as a row in `docs/decisions.md`, but only if it affects callers, the structure or the dependencies. Leave out small details. Write an ADR (template `docs/adr/0000-template.md`) only if replacing the choice would take more than 1-2 days or break callers. When a decision changes, edit its row or ADR so that it describes the current code; git keeps the old text.
+- Record a new choice as a row in `docs/decisions.md`, but only if it affects callers, the structure or the dependencies. Leave out small details. Write an ADR (template `docs/adr/0000-template.md`) only if replacing the choice would take more than 1-2 days or break callers. When a decision changes, edit its row or ADR; git keeps the old text. An ADR may be ahead of the code: "Built so far" says how far the code is.
 - No new dependency without a recorded decision. Check its current version first.
 - **One home per fact.** Rules say what to do; ADRs and decisions hold the reasons. Link instead of copying.
 

@@ -12,9 +12,9 @@ for practising Azure, there is little time, and its author already knows Durable
 
 ## Decision
 
-Azure Functions hosts the app, and Durable Functions runs one workflow per dispatch. The workflow method only decides what
-happens next. Everything that touches the outside world, such as the database or a company's API, is a separate step (an
-*activity*). Durable Functions saves the result of each step and continues after the last saved one. Locally, progress is
+Azure Functions hosts the workflows, and Durable Functions runs one per dispatch. A separate API starts them ([ADR 0004](0004-api-and-workflows-are-separate-apps.md)). The workflow
+method only decides what happens next. Everything that touches the outside world, such as the database or a company's API, is a
+separate step (an *activity*). Durable Functions saves the result of each step and continues after the last saved one. Locally, progress is
 kept in the Durable Task Scheduler emulator.
 
 An activity can run more than once, for example after a crash just before its result was saved. So each one must be safe to

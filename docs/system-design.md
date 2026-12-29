@@ -1,7 +1,7 @@
 # System design: demand response dispatch
 
-The full design, with separate services. What is built now is a smaller version, as one app; see
-[dispatch-platform-brief.md](dispatch-platform-brief.md). The [roadmap](../README.md#roadmap) leads to this one.
+The full design, with separate services. The choices behind it are in the [ADRs](adr/README.md). What is built now
+is a smaller version, see [dispatch-platform-brief.md](dispatch-platform-brief.md); the [roadmap](../README.md#roadmap) leads to this one.
 The first sketch is at the [end](#first-sketch).
 
 ## Services
@@ -59,10 +59,6 @@ flowchart TB
     QAPI -->|"reads"| DSDB
     DSDB --> JOB --> BLOB
 ```
-
-**One database, separate services.** The services share one database, because that is less to run and back up. No service reads or
-changes the tables of another one: it sends a message or calls the API. So each can change its own tables, and could still move
-to its own database later. The price is that they also share an outage of that database.
 
 ## Messages
 

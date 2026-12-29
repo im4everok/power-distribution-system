@@ -1,6 +1,6 @@
 using System.Globalization;
+using Dispatch.Api.Dispatches;
 using Dispatch.Domain.Dispatches;
-using Dispatch.Functions.Dispatches;
 
 namespace Dispatch.UnitTests.Dispatches;
 

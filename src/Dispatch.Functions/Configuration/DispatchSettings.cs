@@ -1,8 +1,9 @@
+using Dispatch.Infrastructure.Configuration;
 using Microsoft.Extensions.Configuration;
 
 namespace Dispatch.Functions.Configuration;
 
-/// <summary>The settings that the app can't run without.</summary>
+/// <summary>The settings that the workflows can't run without.</summary>
 internal sealed class DispatchSettings
 {
     private const string SqlConnectionStringName = "SqlConnectionString";
@@ -33,14 +34,7 @@ internal sealed class DispatchSettings
     /// <exception cref="InvalidOperationException">A required setting is missing or unusable. The message names it.</exception>
     public static DispatchSettings Read(IConfiguration configuration)
     {
-        string[] missingNames = RequiredNames.Where(name => string.IsNullOrWhiteSpace(configuration[name])).ToArray();
-
-        if (missingNames.Length > 0)
-        {
-            throw new InvalidOperationException(
-                $"Missing required setting(s): {string.Join(", ", missingNames)}. " +
-                "Run ./start.ps1, or fill them in as shown in src/Dispatch.Functions/local.settings.example.json.");
-        }
+        RequiredSettings.Check(configuration, RequiredNames, "src/Dispatch.Functions/local.settings.example.json");
 
         if (!Uri.TryCreate(configuration[CompanyApiUrlName], UriKind.Absolute, out Uri? companyApiUrl)
             || (companyApiUrl.Scheme != Uri.UriSchemeHttp && companyApiUrl.Scheme != Uri.UriSchemeHttps))

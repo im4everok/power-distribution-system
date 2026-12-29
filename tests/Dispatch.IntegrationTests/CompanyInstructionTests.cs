@@ -4,7 +4,7 @@ using Dispatch.IntegrationTests.Hosting;
 namespace Dispatch.IntegrationTests;
 
 [Collection<OwnCompanyTests>]
-public class CompanyInstructionTests(AppWithOwnCompany setup)
+public class CompanyInstructionTests(ServiceWithOwnCompany setup)
 {
     private readonly string eventId = Guid.NewGuid().ToString();
 
@@ -18,8 +18,8 @@ public class CompanyInstructionTests(AppWithOwnCompany setup)
         CompanyReport before = await setup.Company.GetReport(CancellationToken);
 
         // Act
-        await setup.App.Client.SendRequest(eventId, amountMw: 50);
-        DispatchAnswer dispatch = await setup.App.Client.WaitForStatus(eventId, "Completed");
+        await setup.Service.Client.SendRequest(eventId, amountMw: 50);
+        DispatchAnswer dispatch = await setup.Service.Client.WaitForStatus(eventId, "Completed");
 
         // Assert
         Assert.Equal(50, dispatch.AmountMw);
@@ -47,8 +47,8 @@ public class CompanyInstructionTests(AppWithOwnCompany setup)
         await setup.Company.Behave("AcceptPart", CancellationToken);
 
         // Act
-        await setup.App.Client.SendRequest(eventId, amountMw: 50);
-        DispatchAnswer dispatch = await setup.App.Client.WaitForStatus(eventId, "PartiallyCompleted");
+        await setup.Service.Client.SendRequest(eventId, amountMw: 50);
+        DispatchAnswer dispatch = await setup.Service.Client.WaitForStatus(eventId, "PartiallyCompleted");
 
         // Assert
         Assert.Equal(50, dispatch.AmountMw);
@@ -62,18 +62,18 @@ public class CompanyInstructionTests(AppWithOwnCompany setup)
         // Arrange
         await setup.Company.Behave("Refuse", CancellationToken);
         int receivedBefore = (await setup.Company.GetReport(CancellationToken)).Received.Count;
-        int outputLengthBefore = setup.App.Output.Length;
+        int outputLengthBefore = setup.Service.Workflows.Output.Length;
 
         // Act
-        await setup.App.Client.SendRequest(eventId);
-        DispatchAnswer dispatch = await setup.App.Client.WaitForStatus(eventId, "Failed");
-        await setup.App.WaitForOutput($"Dispatch {eventId} is Failed", CancellationToken);
+        await setup.Service.Client.SendRequest(eventId);
+        DispatchAnswer dispatch = await setup.Service.Client.WaitForStatus(eventId, "Failed");
+        await setup.Service.Workflows.WaitForOutput($"Dispatch {eventId} is Failed", CancellationToken);
 
         // Assert
         Assert.Equal(0, dispatch.ConfirmedMw);
         Assert.Equal("Rejected", Assert.Single(dispatch.Instructions!).Status);
         Assert.Equal(receivedBefore + 1, (await setup.Company.GetReport(CancellationToken)).Received.Count);
-        string output = setup.App.Output[outputLengthBefore..];
+        string output = setup.Service.Workflows.Output[outputLengthBefore..];
         Assert.DoesNotContain("exception", output, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("error", output, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("No usable answer", output, StringComparison.Ordinal);
@@ -91,8 +91,8 @@ public class CompanyInstructionTests(AppWithOwnCompany setup)
         CompanyReport before = await setup.Company.GetReport(CancellationToken);
 
         // Act
-        await setup.App.Client.SendRequest(eventId, amountMw: 50);
-        DispatchAnswer dispatch = await setup.App.Client.WaitForStatus(eventId, "Completed");
+        await setup.Service.Client.SendRequest(eventId, amountMw: 50);
+        DispatchAnswer dispatch = await setup.Service.Client.WaitForStatus(eventId, "Completed");
 
         // Assert
         Assert.Equal(50, dispatch.ConfirmedMw);
@@ -117,15 +117,15 @@ public class CompanyInstructionTests(AppWithOwnCompany setup)
         long started = Stopwatch.GetTimestamp();
 
         // Act
-        await setup.App.Client.SendRequest(eventId, amountMw: 50);
+        await setup.Service.Client.SendRequest(eventId, amountMw: 50);
         await setup.Company.WaitForInstructions(receivedBefore + maxTries, CancellationToken);
         TimeSpan timeUntilLastTry = Stopwatch.GetElapsedTime(started);
-        await setup.App.WaitForOutput($"Dispatch {eventId} needs a person", CancellationToken);
+        await setup.Service.Workflows.WaitForOutput($"Dispatch {eventId} needs a person", CancellationToken);
 
         // Assert
         Assert.InRange(timeUntilLastTry, TimeSpan.Zero, TimeSpan.FromSeconds(30));
         Assert.Equal(receivedBefore + maxTries, (await setup.Company.GetReport(CancellationToken)).Received.Count);
-        DispatchAnswer dispatch = await setup.App.Client.GetDispatch(eventId);
+        DispatchAnswer dispatch = await setup.Service.Client.GetDispatch(eventId);
         Assert.Equal("InProgress", dispatch.Status);
         Assert.Equal(0, dispatch.ConfirmedMw);
         InstructionAnswer instruction = Assert.Single(dispatch.Instructions!);
@@ -141,18 +141,18 @@ public class CompanyInstructionTests(AppWithOwnCompany setup)
         int receivedBefore = (await setup.Company.GetReport(CancellationToken)).Received.Count;
 
         // Act
-        await setup.App.Client.SendRequest(eventId, amountMw: 50);
-        await setup.App.WaitForOutput($"Dispatch {eventId} needs a person", CancellationToken);
+        await setup.Service.Client.SendRequest(eventId, amountMw: 50);
+        await setup.Service.Workflows.WaitForOutput($"Dispatch {eventId} needs a person", CancellationToken);
 
         // Assert
-        DispatchAnswer dispatch = await setup.App.Client.GetDispatch(eventId);
+        DispatchAnswer dispatch = await setup.Service.Client.GetDispatch(eventId);
         Assert.Equal("InProgress", dispatch.Status);
         Assert.Equal(0, dispatch.ConfirmedMw);
         InstructionAnswer instruction = Assert.Single(dispatch.Instructions!);
         Assert.Equal("Unknown", instruction.Status);
         Assert.Equal(expectedReason, instruction.History[^1].Reason);
         Assert.Equal(receivedBefore + 1, (await setup.Company.GetReport(CancellationToken)).Received.Count);
-        await setup.App.WaitForOutput(
+        await setup.Service.Workflows.WaitForOutput(
             $"instruction {instruction.InstructionId} for event {eventId}: {expectedReason}", CancellationToken);
     }
 }

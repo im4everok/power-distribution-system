@@ -12,6 +12,17 @@ the dispatch ends. A company that doesn't answer gets the same instruction again
 crashes before an answer is saved, it continues after a restart, and the company still reduces only once. When there is
 still no answer, the dispatch waits for a person, who settles it by hand.
 
+## Parts
+
+| Part | Job |
+|---|---|
+| `Dispatch.Api` | Receives requests and the operator's decisions, and returns the status. Never changes a dispatch itself |
+| `Dispatch.Functions` | Runs the workflows: saves, sends to the company, waits. Has no endpoints |
+| `CompanySimulator` | Plays the company |
+
+The first two are one service that shares a database. When `Dispatch.Functions` is down, the API still accepts requests, and
+they are handled once it runs again.
+
 ## Roadmap
 
 1. **One request, one company.** An HTTP request starts a workflow that sends one instruction. The company simulator stays
@@ -20,7 +31,8 @@ still no answer, the dispatch waits for a person, who settles it by hand.
    crash after sending but before saving, and a message that can never be processed. An operator can settle an Unknown
    instruction by hand. *Crashes and settling are built; messages come next.*
 3. **ControlPlane as its own service.** It takes the requests and the operator's actions, saves each one together with its
-   message (an outbox), and sends it over Service Bus. What exists now becomes the DistributionService.
+   message (an outbox), and sends it over Service Bus. `Dispatch.Api` and `Dispatch.Functions` stay behind it, as the
+   DistributionService.
 4. **HardwareMap as its own service, and several companies.** It knows how to reach each company. Other companies cover a
    shortfall, a dispatch can end partially completed, and the operator can cancel while instructions are still being sent.
 
@@ -55,26 +67,27 @@ You need the .NET 10 SDK, Docker with at least 4 GB of memory, and Azure Functio
 
 ```powershell
 ./start.ps1                    # SQL Server, the emulators and the tables; waits until they are ready
-cd src/Dispatch.Functions
-func start                     # the app, on http://localhost:7071
 ```
 
-In a second window, start the company that gets the instructions:
+Then start these three, each in its own window:
 
 ```powershell
-dotnet run --project src/CompanySimulator     # on http://localhost:7080; forgets everything when it stops
+dotnet run --project src/Dispatch.Api         # the API, on http://localhost:7070
+cd src/Dispatch.Functions; func start         # runs the workflows, on port 7071; nobody has to call it
+dotnet run --project src/CompanySimulator     # the company, on http://localhost:7080; forgets everything when it stops
 ```
 
-The first run creates `deploy/.env` and `src/Dispatch.Functions/local.settings.json` with a random database password. Both are
-git-ignored; the example files next to them show what they contain. After an update, run `./start.ps1` again: it adds new tables
-and settings. Then try, in a third window:
+The first run of `start.ps1` creates `deploy/.env`, `src/Dispatch.Functions/local.settings.json` and
+`src/Dispatch.Api/appsettings.Development.json` with a random database password. All are git-ignored; the example files next to
+them show what they contain. After an update, run `./start.ps1` again: it adds new tables
+and settings. Then try, in another window:
 
 ```powershell
-Invoke-RestMethod http://localhost:7071/api/health                  # is the database reachable?
+Invoke-RestMethod http://localhost:7070/api/health                  # is the database reachable?
 
 $request = '{ "eventId": "evt-1", "amountMw": 50, "startTimeUtc": "2027-01-15T17:00:00Z", "endTimeUtc": "2027-01-15T19:00:00Z" }'
-Invoke-RestMethod http://localhost:7071/api/dispatches -Method Post -ContentType application/json -Body $request
-Invoke-RestMethod http://localhost:7071/api/dispatches/evt-1 | ConvertTo-Json -Depth 5   # the status, the answer and the history
+Invoke-RestMethod http://localhost:7070/api/dispatches -Method Post -ContentType application/json -Body $request
+Invoke-RestMethod http://localhost:7070/api/dispatches/evt-1 | ConvertTo-Json -Depth 5   # the status, the answer and the history
 
 Invoke-RestMethod http://localhost:7080/instructions | ConvertTo-Json   # what the company received, and really reduced
 Invoke-RestMethod http://localhost:7080/behaviour/Refuse -Method Put     # what it does from now on
@@ -107,14 +120,14 @@ When a company gave no usable answer, phone it and record what it did. The dispa
 ```powershell
 Invoke-RestMethod http://localhost:7080/behaviour/AcceptTooMuch -Method Put     # Unknown at once; StaySilent takes 27 seconds
 $request = '{ "eventId": "settle-1", "amountMw": 50, "startTimeUtc": "2027-01-15T17:00:00Z", "endTimeUtc": "2027-01-15T19:00:00Z" }'
-Invoke-RestMethod http://localhost:7071/api/dispatches -Method Post -ContentType application/json -Body $request
-do { Start-Sleep -Milliseconds 200; $dispatch = Invoke-RestMethod http://localhost:7071/api/dispatches/settle-1 } until ($dispatch.instructions.status -eq 'Unknown')
+Invoke-RestMethod http://localhost:7070/api/dispatches -Method Post -ContentType application/json -Body $request
+do { Start-Sleep -Milliseconds 200; $dispatch = Invoke-RestMethod http://localhost:7070/api/dispatches/settle-1 } until ($dispatch.instructions.status -eq 'Unknown')
 $id = $dispatch.instructions[0].instructionId
 
 $decision = '{ "outcome": "Accepted", "confirmedMw": 30, "decidedBy": "Kim", "reason": "Confirmed by phone" }'
-Invoke-RestMethod "http://localhost:7071/api/dispatches/settle-1/instructions/$id/decision" -Method Post -ContentType application/json -Body $decision
+Invoke-RestMethod "http://localhost:7070/api/dispatches/settle-1/instructions/$id/decision" -Method Post -ContentType application/json -Body $decision
 Start-Sleep -Seconds 1
-Invoke-RestMethod http://localhost:7071/api/dispatches/settle-1 | ConvertTo-Json -Depth 5   # PartiallyCompleted, by Operator Kim
+Invoke-RestMethod http://localhost:7070/api/dispatches/settle-1 | ConvertTo-Json -Depth 5   # PartiallyCompleted, by Operator Kim
 ```
 
 `outcome` is `Accepted` with a `confirmedMw`, or `Rejected` without one. A name and a reason are always required.
@@ -128,13 +141,13 @@ Invoke-RestMethod http://localhost:7071/api/dispatches/settle-1 | ConvertTo-Json
 
 ### Show a crash by hand
 
-The app is killed after the company has reduced, but before its answer is saved. Restart the simulator first, so that it starts
-at 0 MW. Then run this in a third window; a silent company leaves 5 seconds for the kill:
+The app that runs the workflows is killed after the company has reduced, but before its answer is saved. Restart the simulator first, so that it starts
+at 0 MW. Then run this in another window; a silent company leaves 5 seconds for the kill:
 
 ```powershell
 Invoke-RestMethod 'http://localhost:7080/behaviour/ReduceSilently?times=1' -Method Put
 $request = '{ "eventId": "crash-1", "amountMw": 50, "startTimeUtc": "2027-01-15T17:00:00Z", "endTimeUtc": "2027-01-15T19:00:00Z" }'
-Invoke-RestMethod http://localhost:7071/api/dispatches -Method Post -ContentType application/json -Body $request
+Invoke-RestMethod http://localhost:7070/api/dispatches -Method Post -ContentType application/json -Body $request
 do { Start-Sleep -Milliseconds 200 } until ((Invoke-RestMethod http://localhost:7080/instructions).reducedMw -eq 50)
 taskkill /F /T /PID (Get-NetTCPConnection -LocalPort 7071 -State Listen | Select-Object -First 1).OwningProcess
 ```
@@ -142,7 +155,7 @@ taskkill /F /T /PID (Get-NetTCPConnection -LocalPort 7071 -State Listen | Select
 Run `func start` again, and a few seconds later:
 
 ```powershell
-Invoke-RestMethod http://localhost:7071/api/dispatches/crash-1 | ConvertTo-Json -Depth 5   # Completed: Sent, then Accepted
+Invoke-RestMethod http://localhost:7070/api/dispatches/crash-1 | ConvertTo-Json -Depth 5   # Completed: Sent, then Accepted
 Invoke-RestMethod http://localhost:7080/instructions | ConvertTo-Json   # received twice with one instructionId, reduced 50 MW once
 ```
 

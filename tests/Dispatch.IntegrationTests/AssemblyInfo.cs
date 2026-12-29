@@ -1,4 +1,4 @@
 using Dispatch.IntegrationTests.Hosting;
 
 [assembly: Trait("Category", "Integration")]
-[assembly: AssemblyFixture(typeof(RunningApp))]
+[assembly: AssemblyFixture(typeof(RunningService))]

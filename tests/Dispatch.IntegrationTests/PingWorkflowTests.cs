@@ -5,7 +5,7 @@ using Dispatch.IntegrationTests.Hosting;
 
 namespace Dispatch.IntegrationTests;
 
-public class PingWorkflowTests(RunningApp app)
+public class PingWorkflowTests(RunningService service)
 {
     private static readonly TimeSpan CompletionTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(100);
@@ -60,7 +60,7 @@ public class PingWorkflowTests(RunningApp app)
     private async Task<HttpStatusCode> StartPing(string workflowId)
     {
         using HttpResponseMessage response =
-            await app.Client.PostAsync($"/api/ping/{workflowId}", content: null, CancellationToken);
+            await service.Client.PostAsync($"/api/ping/{workflowId}", content: null, CancellationToken);
         return response.StatusCode;
     }
 
@@ -80,7 +80,7 @@ public class PingWorkflowTests(RunningApp app)
     }
 
     private Task<PingStatus?> GetPing(string workflowId) =>
-        app.Client.GetFromJsonAsync<PingStatus>($"/api/ping/{workflowId}", CancellationToken);
+        service.Client.GetFromJsonAsync<PingStatus>($"/api/ping/{workflowId}", CancellationToken);
 
     private sealed record PingStatus(string Status, string? Answer);
 }

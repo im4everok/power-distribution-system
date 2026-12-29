@@ -1,0 +1,11 @@
+{
+  "profiles": {
+    "Dispatch.Api": {
+      "commandName": "Project",
+      "applicationUrl": "http://localhost:7070",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}

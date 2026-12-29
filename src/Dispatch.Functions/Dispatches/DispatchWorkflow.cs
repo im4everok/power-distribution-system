@@ -1,5 +1,6 @@
 using Dispatch.Domain.Dispatches;
 using Dispatch.Functions.Companies;
+using Dispatch.Infrastructure.Workflows;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.DurableTask;
 using Microsoft.Extensions.Logging;
@@ -24,13 +25,10 @@ public sealed class DispatchWorkflow
     private static readonly TimeSpan[] ResendWaits =
         [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4)];
 
-    /// <summary>The event that brings the operator's decision about one instruction.</summary>
-    public static string GetDecisionEventName(Guid instructionId) => $"Decision-{instructionId}";
-
     /// <summary>
     /// Saves the dispatch, sends one instruction until the company answers or the operator decides, and saves the result.
     /// </summary>
-    [Function(nameof(DispatchWorkflow))]
+    [Function(WorkflowNames.Dispatch)]
     public static async Task Run([OrchestrationTrigger] TaskOrchestrationContext context, ReductionRequest request)
     {
         ILogger logger = context.CreateReplaySafeLogger<DispatchWorkflow>();
@@ -105,7 +103,7 @@ public sealed class DispatchWorkflow
     private static async Task WaitForDecision(TaskOrchestrationContext context, InstructionToSend instruction)
     {
         OperatorDecision decision =
-            await context.WaitForExternalEvent<OperatorDecision>(GetDecisionEventName(instruction.InstructionId));
+            await context.WaitForExternalEvent<OperatorDecision>(WorkflowNames.GetDecisionEventName(instruction.InstructionId));
 
         var received = new ReceivedDecision(instruction.EventId, instruction.InstructionId, decision);
         await context.CallActivityAsync(nameof(RecordDecisionActivity), received, SaveAnswerRetries);

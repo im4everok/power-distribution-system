@@ -4,7 +4,7 @@ using Dispatch.IntegrationTests.Hosting;
 
 namespace Dispatch.IntegrationTests;
 
-public class DispatchEndpointsTests(RunningApp app)
+public class DispatchEndpointsTests(RunningService service)
 {
     private readonly string eventId = Guid.NewGuid().ToString();
 
@@ -17,8 +17,8 @@ public class DispatchEndpointsTests(RunningApp app)
         DateTimeOffset before = DateTimeOffset.UtcNow;
 
         // Act
-        HttpStatusCode answer = await app.Client.SendRequest(eventId, amountMw: 12.345m);
-        DispatchAnswer dispatch = await app.Client.WaitForStatus(eventId, "Completed");
+        HttpStatusCode answer = await service.Client.SendRequest(eventId, amountMw: 12.345m);
+        DispatchAnswer dispatch = await service.Client.WaitForStatus(eventId, "Completed");
 
         // Assert
         Assert.Equal(HttpStatusCode.Accepted, answer);
@@ -54,12 +54,12 @@ public class DispatchEndpointsTests(RunningApp app)
     {
         // Act
         HttpStatusCode[] answers =
-            await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => app.Client.SendRequest(eventId)));
+            await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => service.Client.SendRequest(eventId)));
 
         // Assert
         Assert.Single(answers, HttpStatusCode.Accepted);
         Assert.Equal(7, answers.Count(answer => answer == HttpStatusCode.Conflict));
-        DispatchAnswer dispatch = await app.Client.WaitForStatus(eventId, "Completed");
+        DispatchAnswer dispatch = await service.Client.WaitForStatus(eventId, "Completed");
         Assert.Equal(["Requested", "InProgress", "Completed"], dispatch.History!.Select(entry => entry.NewStatus));
         Assert.Single(dispatch.Instructions!);
     }
@@ -68,15 +68,15 @@ public class DispatchEndpointsTests(RunningApp app)
     public async Task Receive_SavedEventIdWithOtherAmount_IsRefusedAndChangesNothing()
     {
         // Arrange
-        await app.Client.SendRequest(eventId, amountMw: 50);
-        await app.Client.WaitForStatus(eventId, "Completed");
+        await service.Client.SendRequest(eventId, amountMw: 50);
+        await service.Client.WaitForStatus(eventId, "Completed");
 
         // Act
-        HttpStatusCode secondAnswer = await app.Client.SendRequest(eventId, amountMw: 70);
+        HttpStatusCode secondAnswer = await service.Client.SendRequest(eventId, amountMw: 70);
 
         // Assert
         Assert.Equal(HttpStatusCode.Conflict, secondAnswer);
-        DispatchAnswer dispatch = await app.Client.GetDispatch(eventId);
+        DispatchAnswer dispatch = await service.Client.GetDispatch(eventId);
         Assert.Equal(50, dispatch.AmountMw);
         Assert.Equal(["Requested", "InProgress", "Completed"], dispatch.History!.Select(entry => entry.NewStatus));
         Assert.Single(dispatch.Instructions!);
@@ -86,15 +86,15 @@ public class DispatchEndpointsTests(RunningApp app)
     public async Task Receive_EventIdThatDiffersOnlyInCase_IsTheSameRequest()
     {
         // Arrange
-        await app.Client.SendRequest($"a{eventId}", amountMw: 10);
-        await app.Client.WaitForStatus($"a{eventId}", "Completed");
+        await service.Client.SendRequest($"a{eventId}", amountMw: 10);
+        await service.Client.WaitForStatus($"a{eventId}", "Completed");
 
         // Act
-        HttpStatusCode secondAnswer = await app.Client.SendRequest($"A{eventId}", amountMw: 20);
+        HttpStatusCode secondAnswer = await service.Client.SendRequest($"A{eventId}", amountMw: 20);
 
         // Assert
         Assert.Equal(HttpStatusCode.Conflict, secondAnswer);
-        Assert.Equal(10, (await app.Client.GetDispatch($"A{eventId}")).AmountMw);
+        Assert.Equal(10, (await service.Client.GetDispatch($"A{eventId}")).AmountMw);
     }
 
     [Fact]
@@ -155,13 +155,13 @@ public class DispatchEndpointsTests(RunningApp app)
 
     private async Task<HttpStatusCode> GetStatusCode(string id)
     {
-        using HttpResponseMessage response = await app.Client.GetAsync($"/api/dispatches/{id}", CancellationToken);
+        using HttpResponseMessage response = await service.Client.GetAsync($"/api/dispatches/{id}", CancellationToken);
         return response.StatusCode;
     }
 
     private async Task<HttpResponseMessage> Post(string body)
     {
         using var content = new StringContent(body, Encoding.UTF8, "application/json");
-        return await app.Client.PostAsync("/api/dispatches", content, CancellationToken);
+        return await service.Client.PostAsync("/api/dispatches", content, CancellationToken);
     }
 }

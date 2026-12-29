@@ -1,8 +1,10 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/CompanySimulator/CompanySimulator.csproj" />
+    <Project Path="src/Dispatch.Api/Dispatch.Api.csproj" />
     <Project Path="src/Dispatch.Domain/Dispatch.Domain.csproj" />
     <Project Path="src/Dispatch.Functions/Dispatch.Functions.csproj" />
+    <Project Path="src/Dispatch.Infrastructure/Dispatch.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Dispatch.IntegrationTests/Dispatch.IntegrationTests.csproj" />

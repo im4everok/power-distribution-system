@@ -17,7 +17,9 @@ The grid operator asks for 50 MW less. The companies are consumers, so "20 MW" m
 
 | Part | Job |
 |---|---|
-| `Dispatch.Functions` | Receives requests, runs one workflow per request, stores data, calls the companies |
+| `Dispatch.Api` | Receives requests and decisions, starts the workflow or sends it an event, and returns the status. Only reads the database |
+| `Dispatch.Functions` | Runs one workflow per request, stores data, calls the companies |
+| `Dispatch.Infrastructure` | What those two share: the database, the names of workflows and events, and the check for missing settings |
 | `Dispatch.Domain` | Statuses and their allowed changes, and who is asked for how much. Plain C# |
 | `CompanySimulator` | Plays the companies: accepts, accepts part, refuses, fails or stays silent, always or a few times |
 | SQL Server | Dispatches, instructions and an append-only history |
@@ -52,6 +54,7 @@ The goal is that an instruction arrives within 30 seconds of the request, retrie
 |---|---|
 | Invalid request | A clear 400 error; nothing is saved or started |
 | The same request twice | The second one gets a 409 and changes nothing |
+| The app that runs the workflows is down | The API still accepts requests and shows them as Received. The workflows continue once the app runs |
 | The app stops after accepting a request | The workflow continues after a restart and saves the dispatch |
 | The database is down | Saving is tried 5 times, in 15 to 40 seconds. After that the status is `NotSaved` |
 | The workflow engine is down or hangs | The caller gets an error within 10 seconds, and can safely send the request again |
