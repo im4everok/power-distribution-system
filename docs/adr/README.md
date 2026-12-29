@@ -12,7 +12,7 @@ Everything else is a row in [decisions.md](../decisions.md). How to work with th
 | [0003](0003-one-database.md) | One database, and every service has its own tables |
 | [0004](0004-api-and-workflows-are-separate-apps.md) | DispatchService is an API and a workflow app |
 | [0005](0005-messages-and-calls.md) | Orders go as messages, questions as calls |
-| [0006](0006-layered-vertical-slices.md) | Layers as projects, a folder for each use case |
+| [0006](0006-layered-vertical-slices.md) | A folder for each service, layers as projects, a folder for each use case |
 
 The pictures that belong to these are in the [system design](../system-design.md).
 

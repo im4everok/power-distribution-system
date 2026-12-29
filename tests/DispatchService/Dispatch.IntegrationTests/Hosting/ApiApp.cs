@@ -28,7 +28,7 @@ internal sealed class ApiApp : IAsyncDisposable
         var url = new Uri($"http://127.0.0.1:{AppProcess.FindFreePort()}");
         var startInfo = new ProcessStartInfo("dotnet", $"Dispatch.Api.dll --urls {url}")
         {
-            WorkingDirectory = AppProcess.FindBuildFolder("Dispatch.Api"),
+            WorkingDirectory = AppProcess.FindBuildFolder("DispatchService/Dispatch.Api"),
         };
 
         // Only then does it read the settings file that start.ps1 creates.

@@ -20,7 +20,8 @@ still no answer, the dispatch waits for a person, who settles it by hand.
 | `Dispatch.Functions` | Runs the workflows: saves, sends to the company, waits. Has no endpoints |
 | `CompanySimulator` | Plays the company |
 
-The first two are one service that shares a database. When `Dispatch.Functions` is down, the API still accepts requests, and
+The first two are one service, DispatchService, that shares a database. Its code is in `src/DispatchService/`; every service gets
+a folder like that. When `Dispatch.Functions` is down, the API still accepts requests, and
 they are handled once it runs again.
 
 ## Roadmap
@@ -72,14 +73,14 @@ You need the .NET 10 SDK, Docker with at least 4 GB of memory, and Azure Functio
 Then start these three, each in its own window:
 
 ```powershell
-dotnet run --project src/Dispatch.Api         # the API, on http://localhost:7070
-cd src/Dispatch.Functions; func start         # runs the workflows, on port 7071; nobody has to call it
-dotnet run --project src/CompanySimulator     # the company, on http://localhost:7080; forgets everything when it stops
+dotnet run --project src/DispatchService/Dispatch.Api     # the API, on http://localhost:7070
+cd src/DispatchService/Dispatch.Functions; func start     # runs the workflows, on port 7071; nobody has to call it
+dotnet run --project src/CompanySimulator                 # the company, on http://localhost:7080; forgets everything when it stops
 ```
 
-The first run of `start.ps1` creates `deploy/.env`, `src/Dispatch.Functions/local.settings.json` and
-`src/Dispatch.Api/appsettings.Development.json` with a random database password. All are git-ignored; the example files next to
-them show what they contain. After an update, run `./start.ps1` again: it adds new tables
+The first run of `start.ps1` creates `deploy/.env`, and in `src/DispatchService/` the files
+`Dispatch.Functions/local.settings.json` and `Dispatch.Api/appsettings.Development.json`, with a random database password. All
+are git-ignored; the example files next to them show what they contain. After an update, run `./start.ps1` again: it adds new tables
 and settings. Then try, in another window:
 
 ```powershell
@@ -163,8 +164,8 @@ The containers have to keep running: the workflow emulator remembers in memory h
 
 | Task | Command, from the root folder |
 |---|---|
-| Unit tests, without Docker | `dotnet test --project tests/Dispatch.UnitTests` |
-| Integration tests, after `./start.ps1` | `dotnet test --project tests/Dispatch.IntegrationTests` |
+| Unit tests, without Docker | `dotnet test --project tests/DispatchService/Dispatch.UnitTests` |
+| Integration tests, after `./start.ps1` | `dotnet test --project tests/DispatchService/Dispatch.IntegrationTests` |
 | Stop the containers, keep the database | `docker compose -f deploy/docker-compose.yml stop` |
 | Remove the containers and the database | `docker compose -f deploy/docker-compose.yml down` |
 

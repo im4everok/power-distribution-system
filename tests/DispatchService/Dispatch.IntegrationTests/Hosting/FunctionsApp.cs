@@ -74,7 +74,7 @@ internal sealed class FunctionsApp : IAsyncDisposable
             ? new ProcessStartInfo("cmd.exe", $"/c func {functionsArguments}")
             : new ProcessStartInfo("func", functionsArguments);
 
-        startInfo.WorkingDirectory = AppProcess.FindBuildFolder("Dispatch.Functions");
+        startInfo.WorkingDirectory = AppProcess.FindBuildFolder("DispatchService/Dispatch.Functions");
         return startInfo;
     }
 

@@ -20,8 +20,8 @@ Who writes tests and when: "Workflow" in `CLAUDE.md`.
 
 ## What to test where
 
-- `tests/Dispatch.UnitTests`: status changes, allocation, the handlers with fakes from `Fakes/`, the workflow with fake activities, and the layers.
-- `tests/Dispatch.IntegrationTests`: both real apps in their own processes, with SQL Server, Service Bus and the simulator, including duplicates, timeouts and a crash after sending.
+- `tests/DispatchService/Dispatch.UnitTests`: status changes, allocation, the handlers with fakes from `Fakes/`, the workflow with fake activities, and the layers.
+- `tests/DispatchService/Dispatch.IntegrationTests`: both real apps in their own processes, with SQL Server, Service Bus and the simulator, including duplicates, timeouts and a crash after sending.
 
 Never put a real secret in a test. New behaviour ships with tests.
 

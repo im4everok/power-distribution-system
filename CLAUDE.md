@@ -6,15 +6,15 @@ Takes a grid operator's request to use less power, sends instructions to large p
 
 ## Repository map
 
-Layers are projects, and each use case (`ReceiveRequest`, `GetDispatch`, `SendInstruction`, `SettleInstruction`) has a folder with the same name in each of them (ADR 0006).
+Each folder in `src/` is a service, and only `DispatchService` exists yet. In it, layers are projects, and each use case (`ReceiveRequest`, `GetDispatch`, `SendInstruction`, `SettleInstruction`) has a folder with the same name in each project (ADR 0006).
 
-- `src/Dispatch.Domain/`: the dispatch, its instructions, their statuses and allowed changes, in plain C#; later the allocation.
-- `src/Dispatch.Application/`: for each use case its input, checks and handlers. `Abstractions/` has the interfaces for the database, the workflow engine and the companies.
-- `src/Dispatch.Infrastructure/`: implements those: `Database/` (with migrations), `Workflows/`, `Companies/`. Also the check for missing settings.
-- `src/Dispatch.Api/`: the endpoints and the health check. Starts workflows, never runs them.
-- `src/Dispatch.Functions/`: the Azure Functions app: the workflow in `Workflows/`, and its steps in the folders of the use cases.
-- `src/CompanySimulator/`: plays a company, and refuses, fails or stays silent on demand.
-- `tests/Dispatch.UnitTests/`, `tests/Dispatch.IntegrationTests/`: see `.claude/rules/testing.md`.
+- `src/DispatchService/Dispatch.Domain/`: the dispatch, its instructions, their statuses and allowed changes, in plain C#; later the allocation.
+- `src/DispatchService/Dispatch.Application/`: for each use case its input, checks and handlers. `Abstractions/` has the interfaces for the database, the workflow engine and the companies.
+- `src/DispatchService/Dispatch.Infrastructure/`: implements those: `Database/` (with migrations), `Workflows/`, `Companies/`. Also the check for missing settings.
+- `src/DispatchService/Dispatch.Api/`: the endpoints and the health check. Starts workflows, never runs them.
+- `src/DispatchService/Dispatch.Functions/`: the Azure Functions app: the workflow in `Workflows/`, and its steps in the folders of the use cases.
+- `src/CompanySimulator/`: a test tool. Plays a company, and refuses, fails or stays silent on demand.
+- `tests/DispatchService/Dispatch.UnitTests/`, `tests/DispatchService/Dispatch.IntegrationTests/`: see `.claude/rules/testing.md`.
 - `start.ps1`, `deploy/docker-compose.yml`: SQL Server and the emulators.
 - `task.md`: the original practice task and first design sketch. Superseded by the designs in `docs/`.
 - `README.md`: for users and reviewers. Update it when behaviour, settings or limits change.
@@ -27,10 +27,10 @@ Layers are projects, and each use case (`ReceiveRequest`, `GetDispatch`, `SendIn
 |---|---|
 | Start the containers | `./start.ps1` (PowerShell; needs Docker) |
 | Build | `dotnet build Dispatch.slnx` |
-| Add a migration | `dotnet ef migrations add <Name> --project src/Dispatch.Infrastructure --output-dir Database/Migrations`, then `./start.ps1` |
-| Unit tests | `dotnet test --project tests/Dispatch.UnitTests` |
-| Integration tests | `dotnet test --project tests/Dispatch.IntegrationTests` (needs the containers and Core Tools v4) |
-| Run | `dotnet run --project src/Dispatch.Api`, `func start` in `src/Dispatch.Functions`, and `dotnet run --project src/CompanySimulator` |
+| Add a migration | `dotnet ef migrations add <Name> --project src/DispatchService/Dispatch.Infrastructure --output-dir Database/Migrations`, then `./start.ps1` |
+| Unit tests | `dotnet test --project tests/DispatchService/Dispatch.UnitTests` |
+| Integration tests | `dotnet test --project tests/DispatchService/Dispatch.IntegrationTests` (needs the containers and Core Tools v4) |
+| Run | `dotnet run --project src/DispatchService/Dispatch.Api`, `func start` in `src/DispatchService/Dispatch.Functions`, and `dotnet run --project src/CompanySimulator` |
 
 ## Workflow
 

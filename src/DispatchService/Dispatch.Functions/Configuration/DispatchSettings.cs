@@ -34,7 +34,7 @@ internal sealed class DispatchSettings
     /// <exception cref="InvalidOperationException">A required setting is missing or unusable. The message names it.</exception>
     public static DispatchSettings Read(IConfiguration configuration)
     {
-        RequiredSettings.Check(configuration, RequiredNames, "src/Dispatch.Functions/local.settings.example.json");
+        RequiredSettings.Check(configuration, RequiredNames, "src/DispatchService/Dispatch.Functions/local.settings.example.json");
 
         if (!Uri.TryCreate(configuration[CompanyApiUrlName], UriKind.Absolute, out Uri? companyApiUrl)
             || (companyApiUrl.Scheme != Uri.UriSchemeHttp && companyApiUrl.Scheme != Uri.UriSchemeHttps))

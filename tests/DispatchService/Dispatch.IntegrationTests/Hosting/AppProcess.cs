@@ -47,15 +47,16 @@ internal sealed class AppProcess : IAsyncDisposable
         return app;
     }
 
-    /// <summary>Finds the folder with the build output of a project in src/, for the same configuration as the tests.</summary>
-    public static string FindBuildFolder(string projectName)
+    /// <summary>Finds the folder with the build output of a project, for the same configuration as the tests.</summary>
+    /// <param name="projectFolder">The folder of the project, seen from src/.</param>
+    public static string FindBuildFolder(string projectFolder)
     {
-        // This assembly runs from tests/<project>/bin/<configuration>/<framework>.
+        // This assembly runs from tests/<service>/<project>/bin/<configuration>/<framework>.
         var framework = new DirectoryInfo(AppContext.BaseDirectory);
         DirectoryInfo configuration = framework.Parent!;
-        string repository = Path.GetFullPath(Path.Combine(configuration.FullName, "../../../.."));
+        string repository = Path.GetFullPath(Path.Combine(configuration.FullName, "../../../../.."));
 
-        return Path.Combine(repository, "src", projectName, "bin", configuration.Name, framework.Name);
+        return Path.Combine(repository, "src", projectFolder, "bin", configuration.Name, framework.Name);
     }
 
     /// <summary>Finds a port that nothing uses at the moment.</summary>

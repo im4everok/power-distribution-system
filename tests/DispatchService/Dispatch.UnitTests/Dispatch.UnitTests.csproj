@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\DispatchService\Dispatch.Api\Dispatch.Api.csproj" />
+    <ProjectReference Include="..\..\..\src\DispatchService\Dispatch.Application\Dispatch.Application.csproj" />
+    <ProjectReference Include="..\..\..\src\DispatchService\Dispatch.Domain\Dispatch.Domain.csproj" />
+    <ProjectReference Include="..\..\..\src\DispatchService\Dispatch.Functions\Dispatch.Functions.csproj" />
+    <ProjectReference Include="..\..\..\src\DispatchService\Dispatch.Infrastructure\Dispatch.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

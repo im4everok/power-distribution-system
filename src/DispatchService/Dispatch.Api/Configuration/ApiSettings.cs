@@ -28,7 +28,7 @@ internal sealed class ApiSettings
         RequiredSettings.Check(
             configuration,
             [SchedulerConnectionStringName, SqlConnectionStringName, TaskHubName],
-            "src/Dispatch.Api/appsettings.Development.example.json");
+            "src/DispatchService/Dispatch.Api/appsettings.Development.example.json");
 
         return new ApiSettings(
             configuration[SqlConnectionStringName]!,

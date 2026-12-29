@@ -1,9 +1,9 @@
 ---
 paths:
-  - "src/Dispatch.Functions/**"
-  - "src/Dispatch.Api/**"
-  - "src/Dispatch.Application/**"
-  - "src/Dispatch.Infrastructure/Workflows/**"
+  - "src/DispatchService/Dispatch.Functions/**"
+  - "src/DispatchService/Dispatch.Api/**"
+  - "src/DispatchService/Dispatch.Application/**"
+  - "src/DispatchService/Dispatch.Infrastructure/Workflows/**"
 ---
 
 # Workflow rules

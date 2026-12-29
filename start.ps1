@@ -4,15 +4,16 @@ Starts SQL Server and the emulators in Docker, and waits until they are ready.
 
 .DESCRIPTION
 On the first run it also creates three git-ignored files with a random database password: deploy/.env,
-src/Dispatch.Functions/local.settings.json and src/Dispatch.Api/appsettings.Development.json. It is safe to run again.
+src/DispatchService/Dispatch.Functions/local.settings.json and src/DispatchService/Dispatch.Api/appsettings.Development.json.
+It is safe to run again.
 #>
 $ErrorActionPreference = 'Stop'
 
 $composeFile = Join-Path $PSScriptRoot 'deploy/docker-compose.yml'
 $passwordFile = Join-Path $PSScriptRoot 'deploy/.env'
-$settingsFile = Join-Path $PSScriptRoot 'src/Dispatch.Functions/local.settings.json'
-$settingsExample = Join-Path $PSScriptRoot 'src/Dispatch.Functions/local.settings.example.json'
-$apiSettingsFile = Join-Path $PSScriptRoot 'src/Dispatch.Api/appsettings.Development.json'
+$settingsFile = Join-Path $PSScriptRoot 'src/DispatchService/Dispatch.Functions/local.settings.json'
+$settingsExample = Join-Path $PSScriptRoot 'src/DispatchService/Dispatch.Functions/local.settings.example.json'
+$apiSettingsFile = Join-Path $PSScriptRoot 'src/DispatchService/Dispatch.Api/appsettings.Development.json'
 
 function New-Password {
     $bytes = New-Object byte[] 24
@@ -117,7 +118,7 @@ Push-Location $PSScriptRoot
 try {
     dotnet tool restore
     if ($LASTEXITCODE -eq 0) {
-        dotnet ef database update --project src/Dispatch.Infrastructure
+        dotnet ef database update --project src/DispatchService/Dispatch.Infrastructure
     }
     if ($LASTEXITCODE -ne 0) {
         throw 'SQL Server runs, but the database could not be updated. If the app is running, stop it and try again.'

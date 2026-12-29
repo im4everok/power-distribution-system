@@ -6,12 +6,17 @@ What to do. Reasons are in the linked ADRs (`docs/adr/`) and decisions (D-xx, `d
 
 Rules with `paths:` load only once a matching file is touched, which is too late for the first file. Read them yourself **before planning** work in:
 
-- `src/Dispatch.Functions/`, `src/Dispatch.Api/`, `src/Dispatch.Application/`: `.claude/rules/workflows.md`.
+- `src/DispatchService/Dispatch.Functions/`, `src/DispatchService/Dispatch.Api/`, `src/DispatchService/Dispatch.Application/`: `.claude/rules/workflows.md`.
 
 ## Structure
 
-- **Layers are projects** (ADR 0006): `Dispatch.Domain` uses nothing, `Dispatch.Application` only the domain, and
-  `Dispatch.Infrastructure` implements the interfaces of Application. `LayerTests` checks this; never weaken it to make code fit.
+- **A folder in `src/` is a service** (ADR 0006), with the same folder in `tests/`. A project never references one from another
+  service. The only exception is `src/Contracts/Dispatch.Contracts`, with the messages between services (ADR 0005; it comes with
+  Service Bus). `ServiceBoundaryTests` checks this.
+- ControlPlane and HardwareMap start as one project each, with use case folders inside.
+- **In DispatchService, layers are projects:** `Dispatch.Domain` uses nothing, `Dispatch.Application` only the domain, and
+  `Dispatch.Infrastructure` implements the interfaces of Application. `LayerTests` checks this. Never weaken these two
+  tests to make code fit.
 - **A folder per use case,** with the same name in every project where it has code. A use case doesn't call another one's handler.
 - Endpoints and workflow steps hold no logic: they map input to one handler call and map the result back.
 - Interfaces only for the database, the workflow engine and the companies, in `Dispatch.Application/Abstractions`.
@@ -20,7 +25,6 @@ Rules with `paths:` load only once a matching file is touched, which is too late
 - `Dispatch.Api` only reads the database. Only a workflow changes a dispatch (ADR 0004).
 - `CompanySimulator` shares no code with the others: they only meet over HTTP.
 - Don't add a project without a recorded decision (D-04).
-- Services share no code, except the messages between them in `Dispatch.Contracts` (ADR 0005; the project comes with Service Bus).
 
 ## External services
 
