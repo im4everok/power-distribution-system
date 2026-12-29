@@ -6,7 +6,7 @@ What to do. Reasons are in the linked ADRs (`docs/adr/`) and decisions (D-xx, `d
 
 Rules with `paths:` load only once a matching file is touched, which is too late for the first file. Read them yourself **before planning** work in:
 
-- `src/Dispatch.Functions/` (not yet): `.claude/rules/workflows.md`.
+- `src/Dispatch.Functions/`: `.claude/rules/workflows.md`.
 
 ## Structure
 

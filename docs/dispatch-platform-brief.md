@@ -1,7 +1,7 @@
 # Design: demand response dispatch
 
 What the system does and how it handles failure. The build order is the roadmap in the [README](../README.md); the reasons
-are in [decisions.md](decisions.md) and the [ADRs](adr/README.md). Nothing here is built yet.
+are in [decisions.md](decisions.md) and the [ADRs](adr/README.md). Only the local environment is built so far.
 The full version, with separate services, is in [system-design.md](system-design.md).
 
 ## Example
@@ -62,5 +62,5 @@ The goal is that an instruction arrives within 30 seconds of the request, retrie
 
 ## To check while building
 
-- Step 1: whether all emulators fit in Docker's memory, and what happens when a workflow ID is started twice.
+- Step 2: whether the Service Bus emulator fits in Docker's memory next to the others (about 1.6 GB is free).
 - Step 2: whether the Service Bus emulator supports dead-letter queues.

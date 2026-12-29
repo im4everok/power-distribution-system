@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Dispatch.Functions/Dispatch.Functions.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Dispatch.IntegrationTests/Dispatch.IntegrationTests.csproj" />
+    <Project Path="tests/Dispatch.UnitTests/Dispatch.UnitTests.csproj" />
+  </Folder>
+</Solution>

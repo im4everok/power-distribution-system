@@ -2,15 +2,15 @@
 
 Takes a grid operator's request to use less power, sends instructions to large power users, and records what they confirmed. A practice project for production-style error handling; all companies and data are invented.
 
-> **Status: setup done, no application code yet.** The agreed first step is step 1 of the roadmap in `README.md`.
+> **Status: the local environment runs, with an almost empty app.** Next is step 1 of the roadmap in `README.md`.
 
 ## Repository map
 
-- `src/Dispatch.Functions/` (not yet): the Azure Functions app with triggers, workflow, activities, database and company API adapter.
+- `src/Dispatch.Functions/`: the Azure Functions app. Now settings, database connection, health check and a test workflow (`Ping/`); later the dispatch workflow and company API adapter.
 - `src/Dispatch.Domain/` (not yet): statuses, allowed changes and allocation, in plain C#.
 - `src/CompanySimulator/` (not yet): plays the companies, and fails on demand.
-- `tests/Dispatch.UnitTests/`, `tests/Dispatch.IntegrationTests/` (not yet): see `.claude/rules/testing.md`.
-- `deploy/docker-compose.yml` (not yet): SQL Server and the emulators.
+- `tests/Dispatch.UnitTests/`, `tests/Dispatch.IntegrationTests/`: see `.claude/rules/testing.md`.
+- `start.ps1`, `deploy/docker-compose.yml`: SQL Server and the emulators.
 - `task.md`: the original practice task and first design sketch. Superseded by the designs in `docs/`.
 - `README.md`: for users and reviewers. Update it when behaviour, settings or limits change.
 - `docs/`: `dispatch-platform-brief.md` (the design we build), `system-design.md` (the full design with separate services), `decisions.md` (D-xx), `adr/` (the few choices that are costly to change), `agents/` (settings for agent skills).
@@ -20,9 +20,11 @@ Takes a grid operator's request to use less power, sends instructions to large p
 
 | Task | Command |
 |---|---|
-| Build | not yet |
-| Test | not yet |
-| Run | not yet; needs Docker and Azure Functions Core Tools v4 |
+| Start the containers | `./start.ps1` (PowerShell; needs Docker) |
+| Build | `dotnet build Dispatch.slnx` |
+| Unit tests | `dotnet test --project tests/Dispatch.UnitTests` |
+| Integration tests | `dotnet test --project tests/Dispatch.IntegrationTests` (needs the containers and Core Tools v4) |
+| Run | `func start` in `src/Dispatch.Functions` |
 
 ## Workflow
 

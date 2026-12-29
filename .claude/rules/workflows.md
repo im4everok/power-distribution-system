@@ -23,6 +23,8 @@ They run again from the start to restore their state, so every run must make the
 - Each one is safe to run twice. Before a write, assume that it may already have happened; let a unique key in the database
   decide, not a separate check.
 - An `instructionId` is created once and reused on every resend.
+- Start a workflow with all "dedupe" statuses, as `PingEndpoints` does. By default, the ID of a finished workflow can be started
+  again, which would repeat the dispatch.
 - A refusal is a return value. Throw only for failures that are worth retrying, or for bugs.
 
 ## Failures

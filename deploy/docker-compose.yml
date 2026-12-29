@@ -1,0 +1,38 @@
+# Started by ../start.ps1. All ports are only open to this PC.
+name: dispatch
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-CU28-GDR1-ubuntu-22.04
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${SQL_PASSWORD:?Run start.ps1, or create deploy/.env as shown in deploy/.env.example}
+    ports:
+      - "127.0.0.1:1433:1433"
+    # The minimum that Microsoft asks for. Without a limit it takes most of Docker's memory.
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -b -Q \"SELECT 1\""]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+
+  # Remembers how far each workflow is. Dashboard: http://localhost:8082
+  scheduler:
+    # "latest" of 2026-12-03. The newest version tag, v0.0.10, crashes at startup.
+    image: mcr.microsoft.com/dts/dts-emulator@sha256:e85c1dff91544917c64bba4c8084444106d62e842f190b5c1fa0f5ecfcf046a3
+    environment:
+      # One hub for the app, the others for the tests, so that they don't take each other's work.
+      DTS_TASK_HUB_NAMES: dispatch,tests,tests-no-database
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8082:8082"
+
+  # The storage that the Functions host needs.
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:3.38.0
+    ports:
+      - "127.0.0.1:10000:10000"
+      - "127.0.0.1:10001:10001"
+      - "127.0.0.1:10002:10002"
