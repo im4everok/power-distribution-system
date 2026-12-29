@@ -61,7 +61,7 @@ internal sealed class ApiApp : IAsyncDisposable
 
     /// <summary>Starts the API with a database address where nothing listens, and waits until it answers.</summary>
     public static Task<ApiApp> StartWithoutDatabase(CancellationToken cancellationToken) =>
-        Start(DistributionService.UnreachableDatabase, cancellationToken);
+        Start(DispatchService.UnreachableDatabase, cancellationToken);
 
     /// <summary>Waits until the API has written the text to the console, and fails when that takes too long.</summary>
     public Task WaitForOutput(string text, CancellationToken cancellationToken) =>

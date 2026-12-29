@@ -32,7 +32,7 @@ they are handled once it runs again.
    instruction by hand. *Crashes and settling are built; messages come next.*
 3. **ControlPlane as its own service.** It takes the requests and the operator's actions, saves each one together with its
    message (an outbox), and sends it over Service Bus. `Dispatch.Api` and `Dispatch.Functions` stay behind it, as the
-   DistributionService.
+   DispatchService.
 4. **HardwareMap as its own service, and several companies.** It knows how to reach each company. Other companies cover a
    shortfall, a dispatch can end partially completed, and the operator can cancel while instructions are still being sent.
 

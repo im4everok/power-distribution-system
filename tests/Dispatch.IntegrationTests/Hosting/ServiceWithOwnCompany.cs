@@ -7,10 +7,10 @@ namespace Dispatch.IntegrationTests.Hosting;
 /// </summary>
 public sealed class ServiceWithOwnCompany : IAsyncLifetime
 {
-    private DistributionService? service;
+    private DispatchService? service;
     private SimulatedCompany? company;
 
-    internal DistributionService Service => service ?? throw new UnreachableException();
+    internal DispatchService Service => service ?? throw new UnreachableException();
 
     internal SimulatedCompany Company => company ?? throw new UnreachableException();
 
@@ -19,7 +19,7 @@ public sealed class ServiceWithOwnCompany : IAsyncLifetime
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         company = await SimulatedCompany.Start(cancellationToken);
-        service = await DistributionService.StartWithCompany("tests-company", company.Url, cancellationToken);
+        service = await DispatchService.StartWithCompany("tests-company", company.Url, cancellationToken);
     }
 
     /// <inheritdoc/>

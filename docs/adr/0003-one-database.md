@@ -2,7 +2,8 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-29
-- **Built so far:** the database with the tables of DistributionService.
+- **Built so far:** the database with the tables of DispatchService. The schemas and logins come with ControlPlane, the
+  second service.
 
 ## Context
 
@@ -15,13 +16,17 @@ The three services share one SQL Server database. Each has its own tables, and i
 service that needs something from another one asks for it through its API, or sends it a message. That also holds for a quick
 look at one column, and for joins in a query.
 
+The database enforces this from the moment there is a second service: each one gets its own schema, and a login that can only
+reach that schema.
+
 A service consists of all apps that belong to it. So `Dispatch.Api` and `Dispatch.Functions` may both use the tables of
-DistributionService.
+DispatchService.
 
 ## Alternatives rejected
 
 - **A database for each service.** The boundary would be impossible to cross by accident, but it is more to run than this system
   needs.
+- **Only a rule, and nothing that enforces it.** One wrong query is then easy to miss in a review, and hard to undo later.
 - **One database that every service reads freely.** The least work now. But a change to a table could then break a service that
   nobody thought of, and the services would only look separate.
 
@@ -30,6 +35,6 @@ DistributionService.
 - One database to run, back up and restore. A backup holds all services at the same moment.
 - When the database is down, all services are down.
 - A service can still move to its own database later, because nobody else uses its tables.
-- Nothing stops a wrong query yet, only this rule and the review. See "Not decided yet" in the [overview](README.md#not-decided-yet).
+- Every service has a login of its own to set up, and a password to keep secret.
 
 **Reconsider when** one service needs a different kind of database, or its load slows down the others.

@@ -18,8 +18,9 @@ The grid operator asks for 50 MW less. The companies are consumers, so "20 MW" m
 | Part | Job |
 |---|---|
 | `Dispatch.Api` | Receives requests and decisions, starts the workflow or sends it an event, and returns the status. Only reads the database |
-| `Dispatch.Functions` | Runs one workflow per request, stores data, calls the companies |
-| `Dispatch.Infrastructure` | What those two share: the database, the names of workflows and events, and the check for missing settings |
+| `Dispatch.Functions` | Runs one workflow per request, which saves the dispatch and contacts the companies. Receives the messages (step 2) |
+| `Dispatch.Application` | What those two share: for each use case its input, its checks and its handlers |
+| `Dispatch.Infrastructure` | The connections to the database, the workflow engine and the companies |
 | `Dispatch.Domain` | Statuses and their allowed changes, and who is asked for how much. Plain C# |
 | `CompanySimulator` | Plays the companies: accepts, accepts part, refuses, fails or stays silent, always or a few times |
 | SQL Server | Dispatches, instructions and an append-only history |
@@ -42,7 +43,7 @@ Each history entry records the old and new status, when, who or what changed it,
 
 1. Validate the request and start the workflow, with `eventId` as its ID.
 2. Save the dispatch, as the first step of the workflow.
-3. Choose companies and send each its own instruction, with an `instructionId` that stays the same when it is resent.
+3. Choose companies (D-17) and send each its own instruction, with an `instructionId` that stays the same when it is resent.
 4. While reduction is missing, time is left and there are companies not asked yet, repeat step 3 for the missing amount.
 5. Save the result.
 

@@ -15,14 +15,14 @@ public class DispatchRecoveryTests(RunningService otherService)
     public async Task Receive_AppStopsBeforeSaving_IsSavedAfterARestart()
     {
         // Arrange
-        await using (DistributionService stoppedService =
-            await DistributionService.StartWithoutDatabase(TaskHub, CancellationToken))
+        await using (DispatchService stoppedService =
+            await DispatchService.StartWithoutDatabase(TaskHub, CancellationToken))
         {
             Assert.Equal(HttpStatusCode.Accepted, await stoppedService.Client.SendRequest(eventId));
         }
 
         // Act
-        await using DistributionService restartedService = await StartWithDatabase();
+        await using DispatchService restartedService = await StartWithDatabase();
         DispatchAnswer dispatch = await restartedService.Client.WaitForStatus(eventId, "Completed");
 
         // Assert
@@ -34,8 +34,8 @@ public class DispatchRecoveryTests(RunningService otherService)
     public async Task Receive_DatabaseStaysUnreachable_IsReportedAsNotSaved()
     {
         // Arrange
-        await using (DistributionService failingService =
-            await DistributionService.StartWithoutDatabase(TaskHub, CancellationToken))
+        await using (DispatchService failingService =
+            await DispatchService.StartWithoutDatabase(TaskHub, CancellationToken))
         {
             await failingService.Client.SendRequest(eventId);
             await failingService.Workflows.WaitForOutput(
@@ -45,7 +45,7 @@ public class DispatchRecoveryTests(RunningService otherService)
         }
 
         // Act
-        await using DistributionService workingService = await StartWithDatabase();
+        await using DispatchService workingService = await StartWithDatabase();
         DispatchAnswer dispatch = await workingService.Client.GetDispatch(eventId);
 
         // Assert
@@ -61,7 +61,7 @@ public class DispatchRecoveryTests(RunningService otherService)
         await otherService.Client.WaitForStatus(eventId, "Completed");
 
         // Act: this service has its own task hub, so it doesn't know the ID and runs the save step again.
-        await using DistributionService service = await StartWithDatabase();
+        await using DispatchService service = await StartWithDatabase();
         HttpStatusCode answer = await service.Client.SendRequest(eventId, amountMw: 71.234m);
         await service.Workflows.WaitForOutput($"Dispatch {eventId} was already saved", CancellationToken);
         await service.Workflows.WaitForOutput(
@@ -106,14 +106,14 @@ public class DispatchRecoveryTests(RunningService otherService)
         await using SimulatedCompany company = await SimulatedCompany.Start(CancellationToken);
         await company.Behave("ReduceSilently", times: 1, CancellationToken);
 
-        await using (DistributionService crashingService = await StartWithCompany(company))
+        await using (DispatchService crashingService = await StartWithCompany(company))
         {
             await crashingService.Client.SendRequest(eventId, amountMw: 50);
             await company.WaitForReduction(50, CancellationToken);
         } // Kills the process while it waits for the answer, so nothing can be saved or cleaned up.
 
         // Act
-        await using DistributionService restartedService = await StartWithCompany(company);
+        await using DispatchService restartedService = await StartWithCompany(company);
         DispatchAnswer dispatch = await restartedService.Client.WaitForStatus(eventId, "Completed");
 
         // Assert
@@ -134,13 +134,13 @@ public class DispatchRecoveryTests(RunningService otherService)
         await using SimulatedCompany company = await SimulatedCompany.Start(CancellationToken);
         await company.Behave("AcceptTooMuch", CancellationToken);
 
-        await using (DistributionService stoppedService = await StartWithCompany(company))
+        await using (DispatchService stoppedService = await StartWithCompany(company))
         {
             await stoppedService.Client.SendRequest(eventId, amountMw: 50);
             await stoppedService.Workflows.WaitForOutput($"Dispatch {eventId} needs a person", CancellationToken);
         }
 
-        await using DistributionService restartedService = await StartWithCompany(company);
+        await using DispatchService restartedService = await StartWithCompany(company);
         DispatchAnswer waiting = await restartedService.Client.GetDispatch(eventId);
         var decision = new { outcome = "Accepted", confirmedMw = 50, decidedBy = "Kim", reason = "Confirmed by phone" };
 
@@ -156,9 +156,9 @@ public class DispatchRecoveryTests(RunningService otherService)
         Assert.Single((await company.GetReport(CancellationToken)).Received);
     }
 
-    private static Task<DistributionService> StartWithCompany(SimulatedCompany company) =>
-        DistributionService.StartWithCompany(TaskHub, company.Url, CancellationToken);
+    private static Task<DispatchService> StartWithCompany(SimulatedCompany company) =>
+        DispatchService.StartWithCompany(TaskHub, company.Url, CancellationToken);
 
-    private Task<DistributionService> StartWithDatabase() =>
+    private Task<DispatchService> StartWithDatabase() =>
         StartWithCompany(otherService.Company);
 }

@@ -6,10 +6,13 @@ Takes a grid operator's request to use less power, sends instructions to large p
 
 ## Repository map
 
-- `src/Dispatch.Api/`: the endpoints for requests, status and decisions, the health check. Starts workflows, never runs them.
-- `src/Dispatch.Functions/`: the Azure Functions app that runs the workflows. `Dispatches/` (workflow, save steps), `Companies/` (the company API adapter), `Errors/`, settings.
-- `src/Dispatch.Infrastructure/`: what those two share: `Database/` (with migrations), `Workflows/` (names), the check for missing settings.
+Layers are projects, and each use case (`ReceiveRequest`, `GetDispatch`, `SendInstruction`, `SettleInstruction`) has a folder with the same name in each of them (ADR 0006).
+
 - `src/Dispatch.Domain/`: the dispatch, its instructions, their statuses and allowed changes, in plain C#; later the allocation.
+- `src/Dispatch.Application/`: for each use case its input, checks and handlers. `Abstractions/` has the interfaces for the database, the workflow engine and the companies.
+- `src/Dispatch.Infrastructure/`: implements those: `Database/` (with migrations), `Workflows/`, `Companies/`. Also the check for missing settings.
+- `src/Dispatch.Api/`: the endpoints and the health check. Starts workflows, never runs them.
+- `src/Dispatch.Functions/`: the Azure Functions app: the workflow in `Workflows/`, and its steps in the folders of the use cases.
 - `src/CompanySimulator/`: plays a company, and refuses, fails or stays silent on demand.
 - `tests/Dispatch.UnitTests/`, `tests/Dispatch.IntegrationTests/`: see `.claude/rules/testing.md`.
 - `start.ps1`, `deploy/docker-compose.yml`: SQL Server and the emulators.

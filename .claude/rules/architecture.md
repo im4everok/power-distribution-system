@@ -6,22 +6,26 @@ What to do. Reasons are in the linked ADRs (`docs/adr/`) and decisions (D-xx, `d
 
 Rules with `paths:` load only once a matching file is touched, which is too late for the first file. Read them yourself **before planning** work in:
 
-- `src/Dispatch.Functions/`, `src/Dispatch.Api/`: `.claude/rules/workflows.md`.
+- `src/Dispatch.Functions/`, `src/Dispatch.Api/`, `src/Dispatch.Application/`: `.claude/rules/workflows.md`.
 
 ## Structure
 
-- `Dispatch.Api` and `Dispatch.Functions` may use `Dispatch.Infrastructure` and `Dispatch.Domain`, but not each other. They meet
-  through the workflow engine and the database.
+- **Layers are projects** (ADR 0006): `Dispatch.Domain` uses nothing, `Dispatch.Application` only the domain, and
+  `Dispatch.Infrastructure` implements the interfaces of Application. `LayerTests` checks this; never weaken it to make code fit.
+- **A folder per use case,** with the same name in every project where it has code. A use case doesn't call another one's handler.
+- Endpoints and workflow steps hold no logic: they map input to one handler call and map the result back.
+- Interfaces only for the database, the workflow engine and the companies, in `Dispatch.Application/Abstractions`.
+- `Dispatch.Api` and `Dispatch.Functions` use `Dispatch.Infrastructure` only to register and configure it, for the health check and
+  for workflow names. They never use each other: they meet through the workflow engine and the database.
 - `Dispatch.Api` only reads the database. Only a workflow changes a dispatch (ADR 0004).
-- `Dispatch.Domain` uses no other project and no infrastructure packages.
 - `CompanySimulator` shares no code with the others: they only meet over HTTP.
-- Use a folder per feature inside a project. Don't add a project without a recorded decision (D-04).
-- Entry points (endpoints, commands, UI) hold no business logic: they map input to one call and map the result back.
+- Don't add a project without a recorded decision (D-04).
+- Services share no code, except the messages between them in `Dispatch.Contracts` (ADR 0005; the project comes with Service Bus).
 
 ## External services
 
-- Company APIs (the simulator) in `Dispatch.Functions`, SQL Server in `Dispatch.Infrastructure`, and Service Bus (step 2). Each has its
-  own folder.
+- Company APIs (the simulator), SQL Server and the workflow engine each have a folder in `Dispatch.Infrastructure`.
+  `Dispatch.Functions` receives the Service Bus messages (step 2).
 - Their types and quirks stay inside their own adapter.
 - What comes from outside is untrusted: validate it before use.
 

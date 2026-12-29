@@ -1,8 +1,9 @@
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
+using Dispatch.Application.SendInstruction;
 using Dispatch.Domain.Dispatches;
-using Dispatch.Functions.Companies;
+using Dispatch.Infrastructure.Companies;
 
 namespace Dispatch.UnitTests.Companies;
 

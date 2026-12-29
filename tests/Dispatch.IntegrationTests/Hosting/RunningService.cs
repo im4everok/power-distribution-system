@@ -3,7 +3,7 @@ namespace Dispatch.IntegrationTests.Hosting;
 /// <summary>The service and a company that accepts everything, shared by the tests that don't stop or change them.</summary>
 public sealed class RunningService : IAsyncLifetime
 {
-    private DistributionService? service;
+    private DispatchService? service;
     private SimulatedCompany? company;
 
     /// <summary>Calls the API.</summary>
@@ -18,7 +18,7 @@ public sealed class RunningService : IAsyncLifetime
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         company = await SimulatedCompany.Start(cancellationToken);
-        service = await DistributionService.StartWithCompany("tests", company.Url, cancellationToken);
+        service = await DispatchService.StartWithCompany("tests", company.Url, cancellationToken);
     }
 
     /// <inheritdoc/>

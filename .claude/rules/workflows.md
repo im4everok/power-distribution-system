@@ -2,6 +2,8 @@
 paths:
   - "src/Dispatch.Functions/**"
   - "src/Dispatch.Api/**"
+  - "src/Dispatch.Application/**"
+  - "src/Dispatch.Infrastructure/Workflows/**"
 ---
 
 # Workflow rules
@@ -21,10 +23,11 @@ They run again from the start to restore their state, so every run must make the
 
 ## Activities
 
+- An activity only calls one handler in `Dispatch.Application`. These rules are for the two together.
 - Each one is safe to run twice. Before a write, assume that it may already have happened; let a unique key in the database
   decide, not a separate check.
 - An `instructionId` is created once and reused on every resend.
-- Start a workflow with all "dedupe" statuses, as `DispatchEndpoints` does. By default, the ID of a finished workflow can be started
+- Start a workflow with all "dedupe" statuses, as `WorkflowEngine` does. By default, the ID of a finished workflow can be started
   again, which would repeat the dispatch.
 - A refusal is a return value. Throw only for failures that are worth retrying, or for bugs.
 

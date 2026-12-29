@@ -1,3 +1,5 @@
+using Dispatch.Infrastructure.Database;
+
 namespace Dispatch.Api.Health;
 
 /// <summary>Tells whether the API can do its work.</summary>

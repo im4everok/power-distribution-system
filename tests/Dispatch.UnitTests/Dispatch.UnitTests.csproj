@@ -10,7 +10,9 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Dispatch.Api\Dispatch.Api.csproj" />
+    <ProjectReference Include="..\..\src\Dispatch.Application\Dispatch.Application.csproj" />
     <ProjectReference Include="..\..\src\Dispatch.Domain\Dispatch.Domain.csproj" />
     <ProjectReference Include="..\..\src\Dispatch.Functions\Dispatch.Functions.csproj" />
+    <ProjectReference Include="..\..\src\Dispatch.Infrastructure\Dispatch.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

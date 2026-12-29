@@ -5,35 +5,18 @@ using Microsoft.EntityFrameworkCore;
 namespace Dispatch.Infrastructure.Database;
 
 /// <summary>Gives access to the dispatch database.</summary>
-public sealed class DispatchDbContext(DbContextOptions<DispatchDbContext> options) : DbContext(options)
+internal sealed class DispatchDbContext(DbContextOptions<DispatchDbContext> options) : DbContext(options)
 {
+    /// <summary>Numbers the history entries in the order in which they were added.</summary>
+    public const string HistoryIdColumn = "Id";
+
     private const string EventIdColumn = "EventId";
     private const string InstructionIdColumn = "InstructionId";
-    private const string HistoryIdColumn = "Id";
     private const int StatusLength = 20;
     private const int NameLength = 100;
 
     /// <summary>All dispatches. Their instructions and history are loaded only when asked for.</summary>
     public DbSet<ReductionDispatch> Dispatches => Set<ReductionDispatch>();
-
-    /// <summary>Finds a dispatch with its instructions and all history, oldest change first.</summary>
-    public Task<ReductionDispatch?> FindDispatch(string eventId, CancellationToken cancellationToken) =>
-        Dispatches
-            .AsNoTracking()
-            .AsSingleQuery()
-            .Include(dispatch => dispatch.History.OrderBy(change => EF.Property<long>(change, HistoryIdColumn)))
-            .Include(dispatch => dispatch.Instructions)
-            .ThenInclude(instruction => instruction.History.OrderBy(change => EF.Property<long>(change, HistoryIdColumn)))
-            .SingleOrDefaultAsync(dispatch => dispatch.EventId == eventId, cancellationToken);
-
-    /// <summary>
-    /// Loads a dispatch with its instructions, to change it and save it again. The old history isn't loaded; new entries are
-    /// added to it.
-    /// </summary>
-    public Task<ReductionDispatch> LoadForChange(string eventId, CancellationToken cancellationToken) =>
-        Dispatches
-            .Include(dispatch => dispatch.Instructions)
-            .SingleAsync(dispatch => dispatch.EventId == eventId, cancellationToken);
 
     /// <inheritdoc/>
     protected override void OnModelCreating(ModelBuilder modelBuilder)

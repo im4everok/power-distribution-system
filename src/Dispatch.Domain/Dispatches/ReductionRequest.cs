@@ -1,3 +1,6 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Text.RegularExpressions;
+
 namespace Dispatch.Domain.Dispatches;
 
 /// <summary>A validated request to use less power for some time.</summary>
@@ -6,7 +9,7 @@ namespace Dispatch.Domain.Dispatches;
 /// <param name="StartTimeUtc">When the reduction starts.</param>
 /// <param name="EndTimeUtc">When the reduction ends.</param>
 /// <param name="ReceivedAtUtc">When this system received the request.</param>
-public sealed record ReductionRequest(
+public sealed partial record ReductionRequest(
     string EventId,
     decimal AmountMw,
     DateTimeOffset StartTimeUtc,
@@ -15,4 +18,12 @@ public sealed record ReductionRequest(
 {
     /// <summary>How precise an amount in megawatts can be, because the database keeps no more decimals.</summary>
     public const int MaxAmountDecimals = 3;
+
+    /// <summary>Tells whether a request could have this event ID.</summary>
+    public static bool IsValidEventId([NotNullWhen(true)] string? eventId) =>
+        eventId is not null && EventIdPattern().IsMatch(eventId);
+
+    // The ID is also the workflow's ID and a part of a URL, so only characters that are safe in both are allowed.
+    [GeneratedRegex(@"^[A-Za-z0-9_-]{1,100}\z")]
+    private static partial Regex EventIdPattern();
 }
