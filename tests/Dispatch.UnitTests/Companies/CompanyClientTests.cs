@@ -94,9 +94,14 @@ public class CompanyClientTests
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.BadRequest)]
-    [InlineData(HttpStatusCode.ServiceUnavailable)]
-    public async Task Send_ErrorStatus_IsUnknownAfterOneAttempt(HttpStatusCode statusCode)
+    [InlineData(HttpStatusCode.RequestTimeout, true)]
+    [InlineData(HttpStatusCode.TooManyRequests, true)]
+    [InlineData(HttpStatusCode.InternalServerError, true)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, true)]
+    [InlineData(HttpStatusCode.NotModified, false)]
+    [InlineData(HttpStatusCode.BadRequest, false)]
+    [InlineData(HttpStatusCode.NotFound, false)]
+    public async Task Send_ErrorStatus_IsUnknownAfterOneAttempt(HttpStatusCode statusCode, bool mayStillAnswer)
     {
         // Arrange
         int attempts = 0;
@@ -110,7 +115,7 @@ public class CompanyClientTests
         CompanyAnswer answer = await new CompanyClient(http).Send(instruction, TestContext.Current.CancellationToken);
 
         // Assert
-        AssertUnknown(answer, $"HTTP status {(int)statusCode}");
+        AssertUnknown(answer, $"HTTP status {(int)statusCode}", mayStillAnswer);
         Assert.Equal(1, attempts);
     }
 
@@ -125,7 +130,22 @@ public class CompanyClientTests
         CompanyAnswer answer = await new CompanyClient(http).Send(instruction, TestContext.Current.CancellationToken);
 
         // Assert
-        AssertUnknown(answer, "ConnectionError");
+        AssertUnknown(answer, "ConnectionError", mayStillAnswer: true);
+    }
+
+    [Fact]
+    public async Task Send_AnswerIsTooLarge_IsUnknownForGood()
+    {
+        // Arrange
+        using HttpClient http = CreateHttpClient((_, _) => Task.FromResult(
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(new string(' ', 101)) }));
+        http.MaxResponseContentBufferSize = 100;
+
+        // Act
+        CompanyAnswer answer = await new CompanyClient(http).Send(instruction, TestContext.Current.CancellationToken);
+
+        // Assert
+        AssertUnknown(answer, "too large");
     }
 
     [Fact]
@@ -139,7 +159,7 @@ public class CompanyClientTests
         CompanyAnswer answer = await new CompanyClient(http).Send(instruction, TestContext.Current.CancellationToken);
 
         // Assert
-        AssertUnknown(answer, "No answer within");
+        AssertUnknown(answer, "No answer within", mayStillAnswer: true);
     }
 
     [Fact]
@@ -178,11 +198,12 @@ public class CompanyClientTests
         Assert.Equal(Start.AddHours(2), sent.RootElement.GetProperty("endTimeUtc").GetDateTimeOffset());
     }
 
-    private static void AssertUnknown(CompanyAnswer answer, string expectedReason)
+    private static void AssertUnknown(CompanyAnswer answer, string expectedReason, bool mayStillAnswer = false)
     {
         Assert.Equal(InstructionStatus.Unknown, answer.Status);
         Assert.Equal(0, answer.ConfirmedMw);
         Assert.Contains(expectedReason, answer.Reason, StringComparison.Ordinal);
+        Assert.Equal(mayStillAnswer, answer.MayStillAnswer);
     }
 
     private static async Task<HttpResponseMessage> StaySilent(HttpRequestMessage request, CancellationToken cancellationToken)

@@ -11,12 +11,16 @@ WebApplication app = builder.Build();
 // What a real company would offer.
 app.MapPost("/instructions", async (Instruction instruction, Company company, CancellationToken cancellationToken) =>
 {
-    company.Receive(instruction);
+    Behaviour behaviour = company.Receive(instruction);
 
-    switch (company.Behaviour)
+    switch (behaviour)
     {
         case Behaviour.Fail:
             return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+
+        case Behaviour.ReduceSilently:
+            company.Handle(instruction, behaviour);
+            goto case Behaviour.StaySilent;
 
         case Behaviour.StaySilent:
             // Ends when the caller hangs up.
@@ -24,14 +28,19 @@ app.MapPost("/instructions", async (Instruction instruction, Company company, Ca
             return Results.Empty;
 
         default:
-            return Results.Ok(company.Handle(instruction));
+            return Results.Ok(company.Handle(instruction, behaviour));
     }
 });
 
 // For demos and tests: choose the behaviour, and see what the company received and did.
-app.MapPut("/behaviour/{behaviour}", (Behaviour behaviour, Company company) =>
+app.MapPut("/behaviour/{behaviour}", (Behaviour behaviour, int? times, Company company) =>
 {
-    company.Behaviour = behaviour;
+    if (times < 1)
+    {
+        return Results.BadRequest("'times' must be at least 1.");
+    }
+
+    company.Behave(behaviour, times);
     return Results.NoContent();
 });
 app.MapGet("/instructions", (Company company) => company.CreateReport());

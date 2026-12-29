@@ -21,9 +21,10 @@ public sealed class RecordAnswerActivity(
         if (!dispatch.RecordAnswer(received.InstructionId, received.Answer, clock.GetUtcNow()))
         {
             logger.LogInformation(
-                "The answer to instruction {InstructionId} for event {EventId} was already saved by an earlier run",
+                "Nothing new to save about instruction {InstructionId} for event {EventId}: it is already {Status}",
                 received.InstructionId,
-                received.EventId);
+                received.EventId,
+                received.Answer.Status);
             return;
         }
 

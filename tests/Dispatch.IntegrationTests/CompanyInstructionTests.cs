@@ -80,23 +80,78 @@ public class CompanyInstructionTests(CompanyInstructionTests.AppWithOwnCompany s
     }
 
     [Theory]
-    [InlineData("AcceptTooMuch", "The answer accepts 80 MW, but 50 MW was asked")]
-    [InlineData("Fail", "The company answered with HTTP status 503")]
-    [InlineData("StaySilent", "No answer within 5 seconds")]
-    public async Task Dispatch_NoUsableAnswer_StaysOpenAndTheLogSaysWhy(string behaviour, string expectedReason)
+    [InlineData("StaySilent", 1, "No answer within 5 seconds")]
+    [InlineData("ReduceSilently", 1, "No answer within 5 seconds")]
+    [InlineData("Fail", 3, "The company answered with HTTP status 503")]
+    public async Task Dispatch_AnswerComesAfterSomeTries_IsCompletedAndReducedOnlyOnce(
+        string behaviour, int times, string expectedReason)
     {
         // Arrange
-        await setup.Company.Behave(behaviour, CancellationToken);
+        await setup.Company.Behave(behaviour, times, CancellationToken);
+        CompanyReport before = await setup.Company.GetReport(CancellationToken);
 
         // Act
         await setup.App.Client.SendRequest(eventId, amountMw: 50);
-        DispatchAnswer dispatch = await setup.App.Client.WaitForInstructionStatus(eventId, "Unknown");
+        DispatchAnswer dispatch = await setup.App.Client.WaitForStatus(eventId, "Completed");
 
         // Assert
+        Assert.Equal(50, dispatch.ConfirmedMw);
+        InstructionAnswer instruction = Assert.Single(dispatch.Instructions!);
+        Assert.Equal(["Sent", "Unknown", "Accepted"], instruction.History.Select(entry => entry.NewStatus));
+        Assert.Equal(expectedReason, instruction.History[1].Reason);
+
+        CompanyReport after = await setup.Company.GetReport(CancellationToken);
+        Assert.Equal(before.ReducedMw + 50, after.ReducedMw);
+        ReceivedInstruction[] received = [.. after.Received.Skip(before.Received.Count)];
+        Assert.Equal(times + 1, received.Length);
+        Assert.All(received, repeat => Assert.Equal(instruction.InstructionId, repeat.InstructionId));
+    }
+
+    [Fact]
+    public async Task Dispatch_CompanyStaysSilent_StaysOpenAfterFourTriesWithin30Seconds()
+    {
+        // Arrange
+        const int maxTries = 4;
+        await setup.Company.Behave("StaySilent", CancellationToken);
+        int receivedBefore = (await setup.Company.GetReport(CancellationToken)).Received.Count;
+        long started = Stopwatch.GetTimestamp();
+
+        // Act
+        await setup.App.Client.SendRequest(eventId, amountMw: 50);
+        await setup.Company.WaitForInstructions(receivedBefore + maxTries, CancellationToken);
+        TimeSpan timeUntilLastTry = Stopwatch.GetElapsedTime(started);
+        await setup.App.WaitForOutput($"Dispatch {eventId} needs a person", CancellationToken);
+
+        // Assert
+        Assert.InRange(timeUntilLastTry, TimeSpan.Zero, TimeSpan.FromSeconds(30));
+        Assert.Equal(receivedBefore + maxTries, (await setup.Company.GetReport(CancellationToken)).Received.Count);
+        DispatchAnswer dispatch = await setup.App.Client.GetDispatch(eventId);
         Assert.Equal("InProgress", dispatch.Status);
         Assert.Equal(0, dispatch.ConfirmedMw);
         InstructionAnswer instruction = Assert.Single(dispatch.Instructions!);
+        Assert.Equal(["Sent", "Unknown"], instruction.History.Select(entry => entry.NewStatus));
+    }
+
+    [Fact]
+    public async Task Dispatch_AnswerMakesNoSense_StaysOpenWithoutAnotherTryAndTheLogSaysWhy()
+    {
+        // Arrange
+        const string expectedReason = "The answer accepts 80 MW, but 50 MW was asked";
+        await setup.Company.Behave("AcceptTooMuch", CancellationToken);
+        int receivedBefore = (await setup.Company.GetReport(CancellationToken)).Received.Count;
+
+        // Act
+        await setup.App.Client.SendRequest(eventId, amountMw: 50);
+        await setup.App.WaitForOutput($"Dispatch {eventId} needs a person", CancellationToken);
+
+        // Assert
+        DispatchAnswer dispatch = await setup.App.Client.GetDispatch(eventId);
+        Assert.Equal("InProgress", dispatch.Status);
+        Assert.Equal(0, dispatch.ConfirmedMw);
+        InstructionAnswer instruction = Assert.Single(dispatch.Instructions!);
+        Assert.Equal("Unknown", instruction.Status);
         Assert.Equal(expectedReason, instruction.History[^1].Reason);
+        Assert.Equal(receivedBefore + 1, (await setup.Company.GetReport(CancellationToken)).Received.Count);
         await setup.App.WaitForOutput(
             $"instruction {instruction.InstructionId} for event {eventId}: {expectedReason}", CancellationToken);
     }

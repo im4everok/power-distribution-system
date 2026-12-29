@@ -19,7 +19,7 @@ The grid operator asks for 50 MW less. The companies are consumers, so "20 MW" m
 |---|---|
 | `Dispatch.Functions` | Receives requests, runs one workflow per request, stores data, calls the companies |
 | `Dispatch.Domain` | Statuses and their allowed changes, and who is asked for how much. Plain C# |
-| `CompanySimulator` | Plays the companies: accepts, accepts part, refuses or stays silent |
+| `CompanySimulator` | Plays the companies: accepts, accepts part, refuses, fails or stays silent, always or a few times |
 | SQL Server | Dispatches, instructions and an append-only history |
 | Service Bus emulator (step 2) | Delivers requests as messages |
 | Durable Task Scheduler emulator, Azurite | Workflow progress, and the storage that Functions needs |
@@ -56,10 +56,11 @@ The goal is that an instruction arrives within 30 seconds of the request, retrie
 | The database is down | Saving is tried 5 times, in 15 to 40 seconds. After that the status is `NotSaved` |
 | The workflow engine is down or hangs | The caller gets an error within 10 seconds, and can safely send the request again |
 | A company refuses | A normal result, not an exception |
-| A company gives an answer that makes no sense, such as more MW than asked | Unknown, with the reason in the history and a warning in the log. It may have acted |
+| A company gives an answer that makes no sense, such as more MW than asked | Unknown, with the reason in the history and a warning in the log. It may have acted. Not sent again: the same instruction would get the same answer |
 | The database is down when a company has answered | Saving is tried for about an hour, because the answer must not get lost |
-| A company is silent or temporarily failing | Unknown, then a limited number of retries with growing waits |
-| Retries run out | It stays Unknown and counts as 0 MW. The company gets no other instruction, and the operator decides |
+| A company is silent, can't be reached or fails temporarily (HTTP 408, 429 or 5xx) | Unknown, then the same instruction up to 3 more times, after 1, 2 and 4 seconds. Each try waits 5 seconds for an answer |
+| A company answers with another HTTP error | Unknown, and not sent again: the instruction itself is the problem |
+| Retries run out | It stays Unknown and counts as 0 MW, the dispatch stays InProgress, and a warning says that it needs a person. The company gets no other instruction, and the operator decides |
 | A step is running twice at the same time | Only one of them can save; the other one tries again and finds that it is done |
 | A crash after sending, before saving | The step runs again with the same `instructionId`, and the company acts once |
 | Cancelled while sending | Sending stops. Every company that is Sent, Accepted or Unknown gets a cancellation |

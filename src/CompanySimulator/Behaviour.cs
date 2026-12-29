@@ -1,6 +1,6 @@
 namespace CompanySimulator;
 
-/// <summary>What the company does with the next new instruction.</summary>
+/// <summary>What the company does when an instruction arrives.</summary>
 internal enum Behaviour
 {
     /// <summary>Reduces the whole amount.</summary>
@@ -20,4 +20,7 @@ internal enum Behaviour
 
     /// <summary>Never answers, and does nothing.</summary>
     StaySilent,
+
+    /// <summary>Reduces the whole amount, but never answers.</summary>
+    ReduceSilently,
 }

@@ -8,28 +8,46 @@ internal sealed class Company
     private readonly Lock gate = new();
     private readonly List<Instruction> received = [];
     private readonly Dictionary<Guid, Answer> answers = [];
+    private Behaviour behaviour = Behaviour.Accept;
+    private int? remainingTimes;
     private decimal reducedMw;
 
-    /// <summary>What to do with the next new instruction.</summary>
-    public Behaviour Behaviour { get; set; }
+    /// <summary>Chooses what to do from now on, or only for the next few calls. After those, it accepts again.</summary>
+    public void Behave(Behaviour newBehaviour, int? times)
+    {
+        lock (gate)
+        {
+            behaviour = newBehaviour;
+            remainingTimes = times;
+        }
+    }
 
-    /// <summary>Remembers that the instruction arrived.</summary>
-    public void Receive(Instruction instruction)
+    /// <summary>Remembers that the instruction arrived, and returns what to do with it.</summary>
+    public Behaviour Receive(Instruction instruction)
     {
         lock (gate)
         {
             received.Add(instruction);
+
+            if (remainingTimes == 0)
+            {
+                behaviour = Behaviour.Accept;
+                remainingTimes = null;
+            }
+
+            remainingTimes--;
+            return behaviour;
         }
     }
 
     /// <summary>Acts on a new instruction. For a known one it does nothing, and gives the same answer as before.</summary>
-    public Answer Handle(Instruction instruction)
+    public Answer Handle(Instruction instruction, Behaviour how)
     {
         lock (gate)
         {
             if (!answers.TryGetValue(instruction.InstructionId, out Answer? answer))
             {
-                answer = Act(instruction);
+                answer = Act(instruction, how);
                 answers.Add(instruction.InstructionId, answer);
             }
 
@@ -46,10 +64,10 @@ internal sealed class Company
         }
     }
 
-    private Answer Act(Instruction instruction)
+    private Answer Act(Instruction instruction, Behaviour how)
     {
         const int maxDecimals = 3;
-        decimal reduction = Behaviour switch
+        decimal reduction = how switch
         {
             Behaviour.Refuse => 0,
             Behaviour.AcceptPart => decimal.Round(instruction.AmountMw / 2, maxDecimals),
@@ -57,7 +75,7 @@ internal sealed class Company
         };
         reducedMw += reduction;
 
-        decimal claimedMw = Behaviour == Behaviour.AcceptTooMuch ? reduction + ExcessMw : reduction;
-        return new Answer(instruction.InstructionId, Behaviour == Behaviour.Refuse ? "Rejected" : "Accepted", claimedMw);
+        decimal claimedMw = how == Behaviour.AcceptTooMuch ? reduction + ExcessMw : reduction;
+        return new Answer(instruction.InstructionId, how == Behaviour.Refuse ? "Rejected" : "Accepted", claimedMw);
     }
 }

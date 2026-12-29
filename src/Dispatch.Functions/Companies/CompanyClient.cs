@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Dispatch.Domain.Dispatches;
@@ -9,7 +10,7 @@ public sealed class CompanyClient(HttpClient http)
 {
     /// <summary>
     /// Sends the instruction and waits for the answer. When there is no usable answer, the result is Unknown: the company
-    /// may have acted all the same.
+    /// may have acted all the same. The result also says whether it can help to send the instruction again.
     /// </summary>
     public async Task<CompanyAnswer> Send(InstructionToSend instruction, CancellationToken cancellationToken)
     {
@@ -26,7 +27,7 @@ public sealed class CompanyClient(HttpClient http)
             using HttpResponseMessage response = await http.PostAsJsonAsync("instructions", body, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
-                return CompanyAnswer.Unknown($"The company answered with HTTP status {(int)response.StatusCode}");
+                return ExplainErrorStatus(response.StatusCode);
             }
 
             byte[] content = await response.Content.ReadAsByteArrayAsync(cancellationToken);
@@ -34,8 +35,13 @@ public sealed class CompanyClient(HttpClient http)
             return answer?.ToAnswer(instruction) ?? CompanyAnswer.Unknown("The answer is empty");
         }
         catch (HttpRequestException exception)
+            when (exception.HttpRequestError == HttpRequestError.ConfigurationLimitExceeded)
         {
-            return CompanyAnswer.Unknown($"The call to the company failed: {exception.HttpRequestError}");
+            return CompanyAnswer.Unknown("The answer is too large");
+        }
+        catch (HttpRequestException exception)
+        {
+            return CompanyAnswer.UnknownForNow($"The call to the company failed: {exception.HttpRequestError}");
         }
         catch (JsonException)
         {
@@ -43,7 +49,18 @@ public sealed class CompanyClient(HttpClient http)
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return CompanyAnswer.Unknown($"No answer within {http.Timeout.TotalSeconds:0} seconds");
+            return CompanyAnswer.UnknownForNow($"No answer within {http.Timeout.TotalSeconds:0} seconds");
         }
+    }
+
+    private static CompanyAnswer ExplainErrorStatus(HttpStatusCode statusCode)
+    {
+        string reason = $"The company answered with HTTP status {(int)statusCode}";
+
+        // Any other error is about the instruction itself, which stays the same when it is sent again.
+        bool isTemporary = statusCode is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests
+            or >= HttpStatusCode.InternalServerError;
+
+        return isTemporary ? CompanyAnswer.UnknownForNow(reason) : CompanyAnswer.Unknown(reason);
     }
 }

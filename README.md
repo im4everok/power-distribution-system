@@ -8,7 +8,8 @@ It is built to learn production-style error handling: what to do when a company 
 the app crashes halfway. All companies, rules and data are invented.
 
 **Status:** a request over HTTP becomes a saved dispatch, one simulated company gets an instruction, and its answer decides how
-the dispatch ends. An instruction without a usable answer isn't sent again yet: that comes next.
+the dispatch ends. A company that doesn't answer gets the same instruction again, up to four times. Next: a crash after
+sending, before the answer is saved.
 
 ## Roadmap
 
@@ -27,8 +28,12 @@ when too much reduction was confirmed.
 
 - "Accepted" means that a company agreed to reduce. Nothing checks a meter to see whether it did.
 - A surplus is recorded and shown to the operator, but not corrected automatically.
-- An instruction is sent once. Without a usable answer it stays `Unknown` and its dispatch `InProgress`, and nothing in the app
-  can settle it yet.
+- An instruction is sent four times at most. If there is still no usable answer, it stays `Unknown` and its dispatch
+  `InProgress`, and the log says "needs a person". Nothing in the app can settle it yet.
+- Resending is only safe with a company that recognises an `instructionId` that it already has.
+- The history shows `Unknown` once, with the reason of the first try. The log has the reason of every try.
+- All four tries start within 30 seconds of the request. That can take longer when saving fails in between, because the next
+  try waits until `Unknown` is saved.
 - When the database is down for longer than 15 to 40 seconds, saving is given up: the status becomes `NotSaved`, nothing is sent
   to a company, and the operator has to send the request again with a new `eventId`.
 - When the database fails right after that, the dispatch can stay `Requested`, also with nothing sent. The log says so. Once a
@@ -64,6 +69,7 @@ Invoke-RestMethod http://localhost:7071/api/dispatches/evt-1 | ConvertTo-Json -D
 
 Invoke-RestMethod http://localhost:7080/instructions              # what the company received, and really reduced
 Invoke-RestMethod http://localhost:7080/behaviour/Refuse -Method Put     # what it does from now on
+Invoke-RestMethod 'http://localhost:7080/behaviour/StaySilent?times=1' -Method Put     # only once; after that it accepts
 ```
 
 | Answer to `POST` | Meaning | What to do |
@@ -78,7 +84,8 @@ Invoke-RestMethod http://localhost:7080/behaviour/Refuse -Method Put     # what 
 | `Accept` (at the start) | `Accepted` | `Completed` |
 | `AcceptPart`: half of the amount | `Accepted` | `PartiallyCompleted` |
 | `Refuse` | `Rejected` | `Failed` |
-| `AcceptTooMuch`, `Fail` (HTTP 503) or `StaySilent` | `Unknown`; the history and the log say why | Stays `InProgress` |
+| `AcceptTooMuch`: claims more than was asked | `Unknown`, and not sent again | Stays `InProgress` |
+| `Fail` (HTTP 503), `StaySilent`, or `ReduceSilently`: reduces, but doesn't answer | `Unknown`, and sent again after 1, 2 and 4 seconds | `Completed` once an answer comes, otherwise stays `InProgress` |
 
 Use a new `eventId` for every try. The status is `Received` until the dispatch is saved, and `Requested` until the instruction is
 sent. Capitals make no difference in an `eventId`.

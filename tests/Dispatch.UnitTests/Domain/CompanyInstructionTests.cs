@@ -117,6 +117,25 @@ public class CompanyInstructionTests
     }
 
     [Fact]
+    public void RecordAnswer_AcceptedAfterUnknown_FinishesTheDispatchAndKeepsTheWholeHistory()
+    {
+        // Arrange
+        dispatch.RecordSentInstruction(instructionId, Company, 50, SentAt);
+        dispatch.RecordAnswer(instructionId, CompanyAnswer.UnknownForNow("No answer within 5 seconds"), AnsweredAt);
+        dispatch.RecordAnswer(instructionId, CompanyAnswer.UnknownForNow("HTTP status 503"), AnsweredAt);
+
+        // Act
+        dispatch.RecordAnswer(instructionId, CompanyAnswer.Accept(50), AnsweredAt);
+
+        // Assert
+        Assert.Equal(DispatchStatus.Completed, dispatch.Status);
+        Assert.Equal(50, dispatch.ConfirmedMw);
+        Assert.Equal(
+            [InstructionStatus.Sent, InstructionStatus.Unknown, InstructionStatus.Accepted],
+            dispatch.Instructions[0].History.Select(change => change.NewStatus));
+    }
+
+    [Fact]
     public void RecordAnswer_SameAnswerAgain_ChangesNothing()
     {
         // Arrange

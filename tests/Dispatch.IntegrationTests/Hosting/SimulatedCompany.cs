@@ -6,6 +6,9 @@ namespace Dispatch.IntegrationTests.Hosting;
 /// <summary>The company simulator, running in its own process.</summary>
 internal sealed class SimulatedCompany : IAsyncDisposable
 {
+    private static readonly TimeSpan ReceiveTimeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(100);
+
     private readonly AppProcess process;
 
     private SimulatedCompany(AppProcess process, Uri url)
@@ -43,23 +46,42 @@ internal sealed class SimulatedCompany : IAsyncDisposable
         }
     }
 
-    /// <summary>Chooses what the company does with new instructions.</summary>
-    public async Task Behave(string behaviour, CancellationToken cancellationToken)
-    {
-        using HttpResponseMessage response =
-            await Client.PutAsync($"/behaviour/{behaviour}", content: null, cancellationToken);
-        response.EnsureSuccessStatusCode();
-    }
+    /// <summary>Chooses what the company does from now on.</summary>
+    public Task Behave(string behaviour, CancellationToken cancellationToken) =>
+        PutBehaviour(behaviour, cancellationToken);
+
+    /// <summary>Chooses what the company does with the next few calls. After those, it accepts again.</summary>
+    public Task Behave(string behaviour, int times, CancellationToken cancellationToken) =>
+        PutBehaviour($"{behaviour}?times={times}", cancellationToken);
 
     /// <summary>Returns what the company received and how much it really reduced, since it was started.</summary>
     public async Task<CompanyReport> GetReport(CancellationToken cancellationToken) =>
         (await Client.GetFromJsonAsync<CompanyReport>("/instructions", cancellationToken))!;
+
+    /// <summary>Waits until the company has received this many instructions, and fails when that takes too long.</summary>
+    public async Task WaitForInstructions(int count, CancellationToken cancellationToken)
+    {
+        long started = Stopwatch.GetTimestamp();
+
+        while ((await GetReport(cancellationToken)).Received.Count < count)
+        {
+            Assert.True(Stopwatch.GetElapsedTime(started) < ReceiveTimeout, $"The company didn't get {count} instructions.");
+            await Task.Delay(PollInterval, cancellationToken);
+        }
+    }
 
     /// <inheritdoc/>
     public async ValueTask DisposeAsync()
     {
         Client.Dispose();
         await process.DisposeAsync();
+    }
+
+    private async Task PutBehaviour(string behaviour, CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response =
+            await Client.PutAsync($"/behaviour/{behaviour}", content: null, cancellationToken);
+        response.EnsureSuccessStatusCode();
     }
 
     private async Task<bool> IsReady(CancellationToken cancellationToken)
