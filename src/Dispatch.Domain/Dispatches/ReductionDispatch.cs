@@ -52,19 +52,6 @@ public sealed class ReductionDispatch
     /// <summary>Every status change, oldest first.</summary>
     public IReadOnlyList<StatusChange<DispatchStatus>> History => history;
 
-    /// <summary>Changes the status, and adds the change to the history.</summary>
-    /// <exception cref="InvalidOperationException">A dispatch can't go from its current status to the new one.</exception>
-    public void ChangeStatus(DispatchStatus newStatus, ChangeDetails details)
-    {
-        if (!FindAllowedChanges(Status).Contains(newStatus))
-        {
-            throw new InvalidOperationException($"Dispatch {EventId} can't go from {Status} to {newStatus}.");
-        }
-
-        history.Add(new StatusChange<DispatchStatus>(Status, newStatus, details));
-        Status = newStatus;
-    }
-
     /// <summary>
     /// Records that the instruction is about to be sent. Returns <see langword="false"/> when that was already recorded.
     /// </summary>
@@ -140,6 +127,17 @@ public sealed class ReductionDispatch
 
         string reason = string.Create(CultureInfo.InvariantCulture, $"Confirmed {ConfirmedMw:0.###} of {AmountMw:0.###} MW");
         ChangeStatus(endStatus, new ChangeDetails(endedAtUtc, ChangedBySystem, reason));
+    }
+
+    private void ChangeStatus(DispatchStatus newStatus, ChangeDetails details)
+    {
+        if (!FindAllowedChanges(Status).Contains(newStatus))
+        {
+            throw new InvalidOperationException($"Dispatch {EventId} can't go from {Status} to {newStatus}.");
+        }
+
+        history.Add(new StatusChange<DispatchStatus>(Status, newStatus, details));
+        Status = newStatus;
     }
 
     private static DispatchStatus[] FindAllowedChanges(DispatchStatus status) => status switch

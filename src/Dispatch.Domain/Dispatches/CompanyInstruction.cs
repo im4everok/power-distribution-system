@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Dispatch.Domain.Dispatches;
 
 /// <summary>What one company was asked to do for a dispatch, and what it answered.</summary>
@@ -40,6 +42,15 @@ public sealed class CompanyInstruction
     /// <summary>Whether the outcome is final: the company answered, or the operator decided.</summary>
     public bool IsSettled => Status is InstructionStatus.Accepted or InstructionStatus.Rejected;
 
+    /// <summary>
+    /// Whether a company can agree to this amount: more than nothing, at most what it was asked, and no more precise than the
+    /// database can keep.
+    /// </summary>
+    public static bool CanConfirm(decimal confirmedMw, decimal askedMw) =>
+        confirmedMw > 0
+        && confirmedMw <= askedMw
+        && decimal.Round(confirmedMw, ReductionRequest.MaxAmountDecimals) == confirmedMw;
+
     internal bool HasAnswer(CompanyAnswer answer) => Status == answer.Status && ConfirmedMw == answer.ConfirmedMw;
 
     internal void RecordAnswer(CompanyAnswer answer, DateTimeOffset answeredAtUtc)
@@ -71,6 +82,14 @@ public sealed class CompanyInstruction
 
     private void Change(InstructionStatus newStatus, decimal confirmedMw, ChangeDetails details)
     {
+        bool isPossible = newStatus == InstructionStatus.Accepted ? CanConfirm(confirmedMw, AmountMw) : confirmedMw == 0;
+        if (!isPossible)
+        {
+            throw new InvalidOperationException(string.Create(
+                CultureInfo.InvariantCulture,
+                $"Instruction {InstructionId} asked for {AmountMw} MW, so it can't be {newStatus} with {confirmedMw} MW."));
+        }
+
         history.Add(new StatusChange<InstructionStatus>(Status, newStatus, details));
         Status = newStatus;
         ConfirmedMw = confirmedMw;

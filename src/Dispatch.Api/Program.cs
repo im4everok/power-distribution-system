@@ -2,7 +2,6 @@ using Dispatch.Api.Configuration;
 using Dispatch.Api.Dispatches;
 using Dispatch.Api.Errors;
 using Dispatch.Api.Health;
-using Dispatch.Api.Ping;
 using Dispatch.Infrastructure.Database;
 using Microsoft.DurableTask.Client;
 using Microsoft.DurableTask.Client.AzureManaged;
@@ -22,6 +21,5 @@ WebApplication app = builder.Build();
 app.UseExceptionHandler(_ => { }); // UnexpectedErrorHandler does the work, but this method needs an argument.
 app.MapDispatchEndpoints();
 app.MapHealthEndpoint();
-app.MapPingEndpoints();
 
 app.Run();

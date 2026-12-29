@@ -7,9 +7,6 @@ namespace Dispatch.Api.Dispatches;
 internal sealed partial record DispatchRequestBody(
     string? EventId, decimal? AmountMw, DateTime? StartTimeUtc, DateTime? EndTimeUtc)
 {
-    /// <summary>How precise an amount in megawatts can be, because the database keeps no more decimals.</summary>
-    public const int MaxAmountDecimals = 3;
-
     private const int MaxAmountMw = 100_000;
 
     /// <summary>Tells whether a request could have this event ID.</summary>
@@ -25,9 +22,13 @@ internal sealed partial record DispatchRequestBody(
             errors["eventId"] = ["Required: 1 to 100 letters, digits, hyphens or underscores."];
         }
 
-        if (AmountMw is not (> 0 and <= MaxAmountMw) || decimal.Round(AmountMw.Value, MaxAmountDecimals) != AmountMw)
+        if (AmountMw is not (> 0 and <= MaxAmountMw)
+            || decimal.Round(AmountMw.Value, ReductionRequest.MaxAmountDecimals) != AmountMw)
         {
-            errors["amountMw"] = [$"Required: above 0, at most {MaxAmountMw}, with at most {MaxAmountDecimals} decimals."];
+            errors["amountMw"] =
+            [
+                $"Required: above 0, at most {MaxAmountMw}, with at most {ReductionRequest.MaxAmountDecimals} decimals.",
+            ];
         }
 
         if (StartTimeUtc is not { Kind: DateTimeKind.Utc })

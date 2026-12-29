@@ -6,8 +6,6 @@ namespace Dispatch.Functions.Companies;
 /// <summary>What a company sends back. Nothing in it can be trusted before <see cref="ToAnswer"/> has checked it.</summary>
 internal sealed record CompanyAnswerBody(Guid? InstructionId, string? Decision, decimal? AcceptedMw)
 {
-    private const int MaxAmountDecimals = 3;
-
     /// <summary>Converts the body to an answer. One that makes no sense becomes Unknown, with the reason.</summary>
     public CompanyAnswer ToAnswer(InstructionToSend instruction)
     {
@@ -33,10 +31,7 @@ internal sealed record CompanyAnswerBody(Guid? InstructionId, string? Decision, 
             return CompanyAnswer.Unknown("The answer says Accepted, but not how much");
         }
 
-        bool isPossible = acceptedMw > 0 && acceptedMw <= askedMw
-            && decimal.Round(acceptedMw, MaxAmountDecimals) == acceptedMw;
-
-        return isPossible
+        return CompanyInstruction.CanConfirm(acceptedMw, askedMw)
             ? CompanyAnswer.Accept(acceptedMw)
             : CompanyAnswer.Unknown(string.Create(
                 CultureInfo.InvariantCulture, $"The answer accepts {acceptedMw} MW, but {askedMw:0.###} MW was asked"));

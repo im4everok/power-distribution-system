@@ -11,4 +11,8 @@ public sealed record ReductionRequest(
     decimal AmountMw,
     DateTimeOffset StartTimeUtc,
     DateTimeOffset EndTimeUtc,
-    DateTimeOffset ReceivedAtUtc);
+    DateTimeOffset ReceivedAtUtc)
+{
+    /// <summary>How precise an amount in megawatts can be, because the database keeps no more decimals.</summary>
+    public const int MaxAmountDecimals = 3;
+}

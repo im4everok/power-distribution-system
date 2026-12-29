@@ -26,12 +26,12 @@ internal sealed record DecisionBody(string? Outcome, decimal? ConfirmedMw, strin
             errors["outcome"] = ["Required: Accepted or Rejected."];
         }
 
-        if (IsAccepted && !IsUsableAmount(askedMw))
+        if (IsAccepted && !(ConfirmedMw is { } confirmedMw && CompanyInstruction.CanConfirm(confirmedMw, askedMw)))
         {
             errors["confirmedMw"] =
             [
                 FormattableString.Invariant($"Required: above 0, at most the {askedMw:0.###} MW that was asked, ") +
-                $"with at most {DispatchRequestBody.MaxAmountDecimals} decimals.",
+                $"with at most {ReductionRequest.MaxAmountDecimals} decimals.",
             ];
         }
 
@@ -57,9 +57,4 @@ internal sealed record DecisionBody(string? Outcome, decimal? ConfirmedMw, strin
     public OperatorDecision ToDecision() => IsAccepted
         ? OperatorDecision.Accept(ConfirmedMw!.Value, DecidedBy!, Reason!)
         : OperatorDecision.Reject(DecidedBy!, Reason!);
-
-    private bool IsUsableAmount(decimal askedMw) =>
-        ConfirmedMw > 0
-        && ConfirmedMw <= askedMw
-        && decimal.Round(ConfirmedMw.Value, DispatchRequestBody.MaxAmountDecimals) == ConfirmedMw;
 }
