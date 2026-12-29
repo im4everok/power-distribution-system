@@ -1,7 +1,8 @@
 # System design: demand response dispatch
 
-The full design, with separate services. This project builds a smaller version of it as one app; see
-[dispatch-platform-brief.md](dispatch-platform-brief.md). The first sketch is at the [end](#first-sketch).
+The full design, with separate services. What is built now is a smaller version, as one app; see
+[dispatch-platform-brief.md](dispatch-platform-brief.md). The [roadmap](../README.md#roadmap) leads to this one.
+The first sketch is at the [end](#first-sketch).
 
 ## Services
 
@@ -12,7 +13,6 @@ flowchart TB
 
     subgraph CP["ControlPlane service"]
         CPAPI["API: request, change, cancel, view"]
-        CPDB[("DB + outbox")]
         OUT["OutboxProcessor"]
     end
 
@@ -23,14 +23,18 @@ flowchart TB
         SUB["Message handler"]
         QAPI["Read API: status and history"]
         WF["Durable Functions workflow, one per eventId"]
-        DSDB[("DB: statuses + append-only history")]
         JOB["Background job: archive old history"]
         ALERT["Alert: over 30 s from request to delivery"]
     end
 
     subgraph HM["HardwareMap service"]
         HMAPI["Finds the client's system and calls it"]
-        HMDB[("DB: client to hardware map")]
+    end
+
+    subgraph SQL["One SQL Server database; each service uses only its own tables"]
+        CPDB[("ControlPlane: requests + outbox")]
+        DSDB[("DistributionService: statuses + append-only history")]
+        HMDB[("HardwareMap: client to hardware map")]
     end
 
     HW1["Hardware 1 API"]
@@ -56,13 +60,17 @@ flowchart TB
     DSDB --> JOB --> BLOB
 ```
 
+**One database, separate services.** The services share one database, because that is less to run and back up. No service reads or
+changes the tables of another one: it sends a message or calls the API. So each can change its own tables, and could still move
+to its own database later. The price is that they also share an outage of that database.
+
 ## Messages
 
 | Message | Fields | Why they are there |
 |---|---|---|
 | `ChangeLoad` | `eventId`, `version`, `amountMw`, `startTimeUtc`, `endTimeUtc`, `receivedAtUtc` | A `version` that isn't newer than the last one is ignored. `receivedAtUtc` starts the 30-second clock |
 | `CancelDispatch` | `eventId`, `reason`, `requestedBy` | Reaches the workflow as an event; the history shows who cancelled and why |
-| `SettleInstruction` | `instructionId`, `outcome`, `reason`, `decidedBy` | The operator's decision on an Unknown instruction |
+| `SettleInstruction` | `eventId`, `instructionId`, `outcome`, `confirmedMw`, `reason`, `decidedBy` | The operator's decision on an Unknown instruction. `eventId` finds the workflow |
 | Instruction to a client | `instructionId`, `amountMw`, `startTimeUtc`, `endTimeUtc` | The same `instructionId` on every resend, so the client acts once |
 
 **Reading goes the other way, without a message.** When the operator opens a dispatch, ControlPlane asks DistributionService for

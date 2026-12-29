@@ -10,7 +10,7 @@ using Microsoft.DurableTask.Client;
 
 namespace Dispatch.Functions.Dispatches;
 
-/// <summary>Lets the grid operator send a request, and see what became of it.</summary>
+/// <summary>Lets the grid operator send a request, see what became of it, and settle an instruction without an answer.</summary>
 public sealed class DispatchEndpoints(DispatchDbContext database, TimeProvider clock)
 {
     private static readonly TimeSpan WorkflowEngineTimeout = TimeSpan.FromSeconds(10);
@@ -23,17 +23,10 @@ public sealed class DispatchEndpoints(DispatchDbContext database, TimeProvider c
         FunctionContext context,
         CancellationToken cancellationToken)
     {
-        DispatchRequestBody? body;
-        try
+        (DispatchRequestBody? body, IResult? problem) = await ReadBody<DispatchRequestBody>(httpRequest, cancellationToken);
+        if (problem is not null)
         {
-            body = await JsonSerializer.DeserializeAsync<DispatchRequestBody>(
-                httpRequest.Body, JsonSerializerOptions.Web, cancellationToken);
-        }
-        catch (JsonException exception)
-        {
-            return Results.Problem(
-                $"The body isn't valid JSON, or has a value of the wrong type at {exception.Path ?? "$"}.",
-                statusCode: StatusCodes.Status400BadRequest);
+            return problem;
         }
 
         Dictionary<string, string[]> errors = (body ?? new DispatchRequestBody(null, null, null, null)).Validate();
@@ -78,6 +71,57 @@ public sealed class DispatchEndpoints(DispatchDbContext database, TimeProvider c
         };
     }
 
+    /// <summary>
+    /// Passes the operator's decision about an Unknown instruction to the workflow, which saves it. Only the workflow changes a
+    /// dispatch, so an answer from the company that comes first can't be overwritten.
+    /// </summary>
+    [Function("SettleInstruction")]
+    public async Task<IResult> Settle(
+        [HttpTrigger(
+            AuthorizationLevel.Anonymous, "post", Route = "dispatches/{eventId}/instructions/{instructionId:guid}/decision")]
+        HttpRequest httpRequest,
+        [DurableClient] DurableTaskClient workflows,
+        string eventId,
+        Guid instructionId,
+        FunctionContext context,
+        CancellationToken cancellationToken)
+    {
+        (DecisionBody? body, IResult? problem) = await ReadBody<DecisionBody>(httpRequest, cancellationToken);
+        if (problem is not null)
+        {
+            return problem;
+        }
+
+        if (!DispatchRequestBody.IsValidEventId(eventId))
+        {
+            return NotFound();
+        }
+
+        context.SetEventId(eventId);
+        ReductionDispatch? dispatch = await database.FindDispatch(eventId, cancellationToken);
+        CompanyInstruction? instruction =
+            dispatch?.Instructions.SingleOrDefault(candidate => candidate.InstructionId == instructionId);
+        if (dispatch is null || instruction is null)
+        {
+            return Results.Problem(
+                "No dispatch with this eventId has this instruction.", statusCode: StatusCodes.Status404NotFound);
+        }
+
+        Dictionary<string, string[]> errors = (body ?? new DecisionBody(null, null, null, null)).Validate(instruction.AmountMw);
+        if (errors.Count > 0)
+        {
+            return Results.ValidationProblem(errors);
+        }
+
+        if (instruction.Status != InstructionStatus.Unknown)
+        {
+            return Conflict(
+                $"The instruction is {instruction.Status}. Only an Unknown one can be settled, so this changed nothing.");
+        }
+
+        return await SendDecision(workflows, dispatch.EventId, instructionId, body!.ToDecision(), cancellationToken);
+    }
+
     private static async Task<IResult> Start(
         DurableTaskClient workflows, ReductionRequest request, CancellationToken cancellationToken)
     {
@@ -93,11 +137,54 @@ public sealed class DispatchEndpoints(DispatchDbContext database, TimeProvider c
         }
         catch (OrchestrationAlreadyExistsException)
         {
-            return Results.Problem(
-                $"A request with eventId {request.EventId} was already received, so this one changed nothing. See {statusUrl}.",
-                statusCode: StatusCodes.Status409Conflict);
+            return Conflict(
+                $"A request with eventId {request.EventId} was already received, so this one changed nothing. See {statusUrl}.");
         }
     }
+
+    private static async Task<IResult> SendDecision(
+        DurableTaskClient workflows,
+        string eventId,
+        Guid instructionId,
+        OperatorDecision decision,
+        CancellationToken cancellationToken)
+    {
+        using CancellationTokenSource timeout = StartTimeout(cancellationToken);
+
+        // A workflow that has stopped never reads the event, so the operator has to know that the decision had no effect.
+        OrchestrationMetadata? workflow = await workflows.GetInstanceAsync(eventId, timeout.Token);
+        if (workflow is not { IsRunning: true })
+        {
+            return Conflict("The workflow of this dispatch has stopped, so nothing can save a decision. This changed nothing.");
+        }
+
+        string eventName = DispatchWorkflow.GetDecisionEventName(instructionId);
+        await workflows.RaiseEventAsync(eventId, eventName, decision, timeout.Token);
+        return Results.Accepted($"/api/dispatches/{eventId}", ReceivedDecisionView.For(eventId, instructionId));
+    }
+
+    private static async Task<(TBody? Body, IResult? Problem)> ReadBody<TBody>(
+        HttpRequest httpRequest, CancellationToken cancellationToken)
+        where TBody : class
+    {
+        try
+        {
+            return (
+                await JsonSerializer.DeserializeAsync<TBody>(httpRequest.Body, JsonSerializerOptions.Web, cancellationToken),
+                null);
+        }
+        catch (JsonException exception)
+        {
+            return (
+                null,
+                Results.Problem(
+                    $"The body isn't valid JSON, or has a value of the wrong type at {exception.Path ?? "$"}.",
+                    statusCode: StatusCodes.Status400BadRequest));
+        }
+    }
+
+    private static IResult Conflict(string detail) =>
+        Results.Problem(detail, statusCode: StatusCodes.Status409Conflict);
 
     private static IResult NotFound() =>
         Results.Problem("No request with this eventId was received.", statusCode: StatusCodes.Status404NotFound);

@@ -2,7 +2,7 @@
 
 What the system does and how it handles failure. The build order is the roadmap in the [README](../README.md); the reasons
 are in [decisions.md](decisions.md) and the [ADRs](adr/README.md). Built so far: flow steps 1, 2, 3
-and 5, over HTTP, with one company and one attempt.
+and 5, over HTTP, with one company, resends and a decision by the operator.
 The full version, with separate services, is in [system-design.md](system-design.md).
 
 ## Example
@@ -60,7 +60,10 @@ The goal is that an instruction arrives within 30 seconds of the request, retrie
 | The database is down when a company has answered | Saving is tried for about an hour, because the answer must not get lost |
 | A company is silent, can't be reached or fails temporarily (HTTP 408, 429 or 5xx) | Unknown, then the same instruction up to 3 more times, after 1, 2 and 4 seconds. Each try waits 5 seconds for an answer |
 | A company answers with another HTTP error | Unknown, and not sent again: the instruction itself is the problem |
-| Retries run out | It stays Unknown and counts as 0 MW, the dispatch stays InProgress, and a warning says that it needs a person. The company gets no other instruction, and the operator decides |
+| Retries run out | It stays Unknown and counts as 0 MW, the dispatch stays InProgress, and a warning says that it needs a person. The company gets no other instruction, and the workflow waits for the operator's decision, however long that takes and also after a restart |
+| The operator sends a decision twice | It counts once. After it is saved, another one gets a 409 |
+| The company answers after the operator decided, but before the tries ran out | The answer of the company counts, and the decision is ignored |
+| The operator settles an instruction that isn't Unknown, or whose workflow has stopped | A 409 that says why; nothing changes |
 | A step is running twice at the same time | Only one of them can save; the other one tries again and finds that it is done |
 | A crash after sending, before saving | The step runs again with the same `instructionId`, and the company acts once |
 | Cancelled while sending | Sending stops. Every company that is Sent, Accepted or Unknown gets a cancellation |

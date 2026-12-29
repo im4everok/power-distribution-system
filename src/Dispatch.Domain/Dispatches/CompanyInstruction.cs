@@ -37,7 +37,7 @@ public sealed class CompanyInstruction
     /// <summary>Every status change, oldest first.</summary>
     public IReadOnlyList<StatusChange<InstructionStatus>> History => history;
 
-    /// <summary>Whether the company gave its final answer.</summary>
+    /// <summary>Whether the outcome is final: the company answered, or the operator decided.</summary>
     public bool IsSettled => Status is InstructionStatus.Accepted or InstructionStatus.Rejected;
 
     internal bool HasAnswer(CompanyAnswer answer) => Status == answer.Status && ConfirmedMw == answer.ConfirmedMw;
@@ -50,9 +50,29 @@ public sealed class CompanyInstruction
         }
 
         string changedBy = answer.Status == InstructionStatus.Unknown ? ReductionDispatch.ChangedBySystem : Company;
-        history.Add(new StatusChange<InstructionStatus>(
-            Status, answer.Status, new ChangeDetails(answeredAtUtc, changedBy, answer.Reason)));
-        Status = answer.Status;
-        ConfirmedMw = answer.ConfirmedMw;
+        Change(answer.Status, answer.ConfirmedMw, new ChangeDetails(answeredAtUtc, changedBy, answer.Reason));
+    }
+
+    internal bool HasDecision(OperatorDecision decision) =>
+        Status == decision.Outcome && ConfirmedMw == decision.ConfirmedMw;
+
+    internal void RecordDecision(OperatorDecision decision, DateTimeOffset decidedAtUtc)
+    {
+        if (Status != InstructionStatus.Unknown)
+        {
+            throw new InvalidOperationException(
+                $"An operator can't settle instruction {InstructionId}, because it is {Status} and not Unknown.");
+        }
+
+        // The word before the name keeps an operator from looking like a company or the system in the history.
+        var details = new ChangeDetails(decidedAtUtc, $"Operator {decision.DecidedBy}", decision.Reason);
+        Change(decision.Outcome, decision.ConfirmedMw, details);
+    }
+
+    private void Change(InstructionStatus newStatus, decimal confirmedMw, ChangeDetails details)
+    {
+        history.Add(new StatusChange<InstructionStatus>(Status, newStatus, details));
+        Status = newStatus;
+        ConfirmedMw = confirmedMw;
     }
 }

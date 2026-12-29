@@ -7,8 +7,10 @@ namespace Dispatch.Functions.Dispatches;
 internal sealed partial record DispatchRequestBody(
     string? EventId, decimal? AmountMw, DateTime? StartTimeUtc, DateTime? EndTimeUtc)
 {
+    /// <summary>How precise an amount in megawatts can be, because the database keeps no more decimals.</summary>
+    public const int MaxAmountDecimals = 3;
+
     private const int MaxAmountMw = 100_000;
-    private const int MaxAmountDecimals = 3;
 
     /// <summary>Tells whether a request could have this event ID.</summary>
     public static bool IsValidEventId(string? eventId) => eventId is not null && EventIdPattern().IsMatch(eventId);

@@ -100,6 +100,35 @@ public class DispatchRecoveryTests(RunningApp otherApp)
         Assert.Equal(["Requested", "InProgress", "Completed"], dispatch.History!.Select(entry => entry.NewStatus));
     }
 
+    [Fact]
+    public async Task Settle_AppStoppedWhileWaitingForTheOperator_StillEndsTheDispatch()
+    {
+        // Arrange
+        await using SimulatedCompany company = await SimulatedCompany.Start(CancellationToken);
+        await company.Behave("AcceptTooMuch", CancellationToken);
+
+        await using (FunctionsApp stoppedApp = await StartWithCompany(company))
+        {
+            await stoppedApp.Client.SendRequest(eventId, amountMw: 50);
+            await stoppedApp.WaitForOutput($"Dispatch {eventId} needs a person", CancellationToken);
+        }
+
+        await using FunctionsApp restartedApp = await StartWithCompany(company);
+        DispatchAnswer waiting = await restartedApp.Client.GetDispatch(eventId);
+        var decision = new { outcome = "Accepted", confirmedMw = 50, decidedBy = "Kim", reason = "Confirmed by phone" };
+
+        // Act
+        using HttpResponseMessage response =
+            await restartedApp.Client.Settle(eventId, waiting.Instructions![0].InstructionId, decision);
+        DispatchAnswer dispatch = await restartedApp.Client.WaitForStatus(eventId, "Completed");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        Assert.Equal("InProgress", waiting.Status);
+        Assert.Equal(["Sent", "Unknown", "Accepted"], dispatch.Instructions![0].History.Select(entry => entry.NewStatus));
+        Assert.Single((await company.GetReport(CancellationToken)).Received);
+    }
+
     private static Task<FunctionsApp> StartWithCompany(SimulatedCompany company) =>
         FunctionsApp.StartWithCompany(TaskHub, company.Url, CancellationToken);
 

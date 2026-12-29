@@ -89,19 +89,44 @@ public sealed class ReductionDispatch
     /// <exception cref="InvalidOperationException">The instruction already has another, final answer.</exception>
     public bool RecordAnswer(Guid instructionId, CompanyAnswer answer, DateTimeOffset answeredAtUtc)
     {
-        CompanyInstruction instruction = instructions.Single(candidate => candidate.InstructionId == instructionId);
+        CompanyInstruction instruction = FindInstruction(instructionId);
         if (instruction.HasAnswer(answer))
         {
             return false;
         }
 
         instruction.RecordAnswer(answer, answeredAtUtc);
-        if (instructions.TrueForAll(candidate => candidate.IsSettled))
+        EndWhenSettled(answeredAtUtc);
+        return true;
+    }
+
+    /// <summary>
+    /// Records what the operator decided about an Unknown instruction, and ends the dispatch when nothing is open any more.
+    /// Returns <see langword="false"/> when this decision was already recorded.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The instruction isn't Unknown.</exception>
+    public bool RecordDecision(Guid instructionId, OperatorDecision decision, DateTimeOffset decidedAtUtc)
+    {
+        CompanyInstruction instruction = FindInstruction(instructionId);
+        if (instruction.HasDecision(decision))
         {
-            End(answeredAtUtc);
+            return false;
         }
 
+        instruction.RecordDecision(decision, decidedAtUtc);
+        EndWhenSettled(decidedAtUtc);
         return true;
+    }
+
+    private CompanyInstruction FindInstruction(Guid instructionId) =>
+        instructions.Single(candidate => candidate.InstructionId == instructionId);
+
+    private void EndWhenSettled(DateTimeOffset settledAtUtc)
+    {
+        if (instructions.TrueForAll(candidate => candidate.IsSettled))
+        {
+            End(settledAtUtc);
+        }
     }
 
     private void End(DateTimeOffset endedAtUtc)

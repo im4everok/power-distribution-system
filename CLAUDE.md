@@ -2,7 +2,7 @@
 
 Takes a grid operator's request to use less power, sends instructions to large power users, and records what they confirmed. A practice project for production-style error handling; all companies and data are invented.
 
-> **Status: one simulated company gets an instruction, again if it stays silent, and its answer decides how the dispatch ends, also after a crash.** Next is step 2 of the roadmap in `README.md`.
+> **Status: one simulated company gets an instruction, again if it stays silent, and its answer or else an operator decides how the dispatch ends, also after a crash.** Next is Service Bus, in step 2 of the roadmap in `README.md`.
 
 ## Repository map
 
@@ -13,7 +13,7 @@ Takes a grid operator's request to use less power, sends instructions to large p
 - `start.ps1`, `deploy/docker-compose.yml`: SQL Server and the emulators.
 - `task.md`: the original practice task and first design sketch. Superseded by the designs in `docs/`.
 - `README.md`: for users and reviewers. Update it when behaviour, settings or limits change.
-- `docs/`: `dispatch-platform-brief.md` (the design we build), `system-design.md` (the full design with separate services), `decisions.md` (D-xx), `adr/` (the few choices that are costly to change), `agents/` (settings for agent skills).
+- `docs/`: `dispatch-platform-brief.md` (the design we build), `system-design.md` (the full design with separate services, where the roadmap leads), `decisions.md` (D-xx), `adr/` (the few choices that are costly to change), `agents/` (settings for agent skills).
 - `.claude/rules/`: `quality-level.md`, `architecture.md`, `coding-standards.md` and `testing.md` always load. Rules for one area get their own file with `paths:`, and load only for matching files.
 
 ## Build, test, run

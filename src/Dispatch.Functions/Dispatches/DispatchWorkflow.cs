@@ -15,7 +15,8 @@ public sealed class DispatchWorkflow
     private static readonly TaskOptions SaveRetries =
         TaskOptions.FromRetryPolicy(new RetryPolicy(5, TimeSpan.FromSeconds(1), backoffCoefficient: 2));
 
-    // The company may be reducing already, so its answer must not get lost: keeps trying for about an hour.
+    // The company may be reducing already, so what it answered or the operator decided must not get lost.
+    // Keeps trying for about an hour.
     private static readonly TaskOptions SaveAnswerRetries = TaskOptions.FromRetryPolicy(new RetryPolicy(
         60, TimeSpan.FromSeconds(1), backoffCoefficient: 2, maxRetryInterval: TimeSpan.FromMinutes(1)));
 
@@ -23,7 +24,12 @@ public sealed class DispatchWorkflow
     private static readonly TimeSpan[] ResendWaits =
         [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4)];
 
-    /// <summary>Saves the dispatch, sends one instruction until the company answers, and saves what came back.</summary>
+    /// <summary>The event that brings the operator's decision about one instruction.</summary>
+    public static string GetDecisionEventName(Guid instructionId) => $"Decision-{instructionId}";
+
+    /// <summary>
+    /// Saves the dispatch, sends one instruction until the company answers or the operator decides, and saves the result.
+    /// </summary>
     [Function(nameof(DispatchWorkflow))]
     public static async Task Run([OrchestrationTrigger] TaskOrchestrationContext context, ReductionRequest request)
     {
@@ -42,11 +48,13 @@ public sealed class DispatchWorkflow
             if (answer.Status == InstructionStatus.Unknown)
             {
                 logger.LogWarning(
-                    "Dispatch {EventId} needs a person: instruction {InstructionId} to {Company} stays Unknown " +
-                    "and isn't sent again",
+                    "Dispatch {EventId} needs a person: instruction {InstructionId} to {Company} stays Unknown, " +
+                    "isn't sent again, and waits for the operator's decision",
                     request.EventId,
                     instruction.InstructionId,
                     Company);
+
+                await WaitForDecision(context, instruction);
             }
         }
         catch (TaskFailedException exception)
@@ -89,5 +97,17 @@ public sealed class DispatchWorkflow
         var received = new ReceivedAnswer(instruction.EventId, instruction.InstructionId, answer);
         await context.CallActivityAsync(nameof(RecordAnswerActivity), received, SaveAnswerRetries);
         return answer;
+    }
+
+    /// <summary>
+    /// Has no time limit. The engine remembers the wait after a restart, and keeps a decision that arrived before it.
+    /// </summary>
+    private static async Task WaitForDecision(TaskOrchestrationContext context, InstructionToSend instruction)
+    {
+        OperatorDecision decision =
+            await context.WaitForExternalEvent<OperatorDecision>(GetDecisionEventName(instruction.InstructionId));
+
+        var received = new ReceivedDecision(instruction.EventId, instruction.InstructionId, decision);
+        await context.CallActivityAsync(nameof(RecordDecisionActivity), received, SaveAnswerRetries);
     }
 }

@@ -9,7 +9,8 @@ the app crashes halfway. All companies, rules and data are invented.
 
 **Status:** a request over HTTP becomes a saved dispatch, one simulated company gets an instruction, and its answer decides how
 the dispatch ends. A company that doesn't answer gets the same instruction again, up to four times. When the app
-crashes before an answer is saved, it continues after a restart, and the company still reduces only once.
+crashes before an answer is saved, it continues after a restart, and the company still reduces only once. When there is
+still no answer, the dispatch waits for a person, who settles it by hand.
 
 ## Roadmap
 
@@ -17,9 +18,14 @@ crashes before an answer is saved, it continues after a restart, and the company
    silent once. The history then shows `Sent → Unknown → Accepted`, and the company has reduced only once.
 2. **Messages and crashes.** Requests also arrive through Service Bus. Tests cover failure, retry and replay: a duplicate, a
    crash after sending but before saving, and a message that can never be processed. An operator can settle an Unknown
-   instruction by hand.
-3. **Several companies.** Other companies cover a shortfall, a dispatch can end partially completed, and the operator can
-   cancel while instructions are still being sent.
+   instruction by hand. *Crashes and settling are built; messages come next.*
+3. **ControlPlane as its own service.** It takes the requests and the operator's actions, saves each one together with its
+   message (an outbox), and sends it over Service Bus. What exists now becomes the DistributionService.
+4. **HardwareMap as its own service, and several companies.** It knows how to reach each company. Other companies cover a
+   shortfall, a dispatch can end partially completed, and the operator can cancel while instructions are still being sent.
+
+From step 3 on, the services share one SQL Server database, but each uses only its own tables. They reach each other only
+through messages and APIs, as in the [full design](docs/system-design.md).
 
 Later: suppression (deliberately not sending an instruction), changing a running dispatch, and releasing single companies
 when too much reduction was confirmed.
@@ -29,7 +35,10 @@ when too much reduction was confirmed.
 - "Accepted" means that a company agreed to reduce. Nothing checks a meter to see whether it did.
 - A surplus is recorded and shown to the operator, but not corrected automatically.
 - An instruction is sent four times at most. If there is still no usable answer, it stays `Unknown` and its dispatch
-  `InProgress`, and the log says "needs a person". Nothing in the app can settle it yet.
+  `InProgress` until a person settles it. The log says "needs a person" once; there is no reminder and no deadline.
+- There is no sign-in, so nobody checks the name of the operator who settles an instruction.
+- The answer to a decision only says that it was received. When the company answers first, or another decision arrives first, that
+  one counts. A settled instruction can't be corrected.
 - Resending is only safe with a company that recognises an `instructionId` that it already has.
 - The history shows `Unknown` once, with the reason of the first try. The log has the reason of every try.
 - All four tries start within 30 seconds of the request. That can take longer when saving fails in between, because the next
@@ -84,12 +93,38 @@ Invoke-RestMethod 'http://localhost:7080/behaviour/StaySilent?times=1' -Method P
 | `Accept` (at the start) | `Accepted` | `Completed` |
 | `AcceptPart`: half of the amount | `Accepted` | `PartiallyCompleted` |
 | `Refuse` | `Rejected` | `Failed` |
-| `AcceptTooMuch`: claims more than was asked | `Unknown`, and not sent again | Stays `InProgress` |
-| `Fail` (HTTP 503), `StaySilent`, or `ReduceSilently`: reduces, but doesn't answer | `Unknown`, and sent again after 1, 2 and 4 seconds | `Completed` once an answer comes, otherwise stays `InProgress` |
+| `AcceptTooMuch`: claims more than was asked | `Unknown`, and not sent again | Stays `InProgress` until you settle it |
+| `Fail` (HTTP 503), `StaySilent`, or `ReduceSilently`: reduces, but doesn't answer | `Unknown`, and sent again after 1, 2 and 4 seconds | `Completed` once an answer comes, otherwise stays `InProgress` until you settle it |
 
 Use a new `eventId` for every try. The status is `Received` until the dispatch is saved, and `Requested` until the instruction is
 sent. Capitals make no difference in an `eventId`.
 <http://localhost:8082> shows the workflows.
+
+### Settle an instruction by hand
+
+When a company gave no usable answer, phone it and record what it did. The dispatch then ends with that outcome:
+
+```powershell
+Invoke-RestMethod http://localhost:7080/behaviour/AcceptTooMuch -Method Put     # Unknown at once; StaySilent takes 27 seconds
+$request = '{ "eventId": "settle-1", "amountMw": 50, "startTimeUtc": "2027-01-15T17:00:00Z", "endTimeUtc": "2027-01-15T19:00:00Z" }'
+Invoke-RestMethod http://localhost:7071/api/dispatches -Method Post -ContentType application/json -Body $request
+do { Start-Sleep -Milliseconds 200; $dispatch = Invoke-RestMethod http://localhost:7071/api/dispatches/settle-1 } until ($dispatch.instructions.status -eq 'Unknown')
+$id = $dispatch.instructions[0].instructionId
+
+$decision = '{ "outcome": "Accepted", "confirmedMw": 30, "decidedBy": "Kim", "reason": "Confirmed by phone" }'
+Invoke-RestMethod "http://localhost:7071/api/dispatches/settle-1/instructions/$id/decision" -Method Post -ContentType application/json -Body $decision
+Start-Sleep -Seconds 1
+Invoke-RestMethod http://localhost:7071/api/dispatches/settle-1 | ConvertTo-Json -Depth 5   # PartiallyCompleted, by Operator Kim
+```
+
+`outcome` is `Accepted` with a `confirmedMw`, or `Rejected` without one. A name and a reason are always required.
+
+| Answer | Meaning |
+|---|---|
+| 202 | Received; read the dispatch to see the outcome |
+| 400 | Something in the decision is wrong, and the answer names it |
+| 404 | No dispatch with this `eventId` has this instruction |
+| 409 | Nothing changed: the instruction isn't `Unknown`, or the workflow of its dispatch has stopped |
 
 ### Show a crash by hand
 

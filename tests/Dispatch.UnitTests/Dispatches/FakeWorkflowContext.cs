@@ -14,6 +14,7 @@ namespace Dispatch.UnitTests.Dispatches;
 internal sealed class FakeWorkflowContext(params CompanyAnswer[] answers) : TaskOrchestrationContext
 {
     private readonly Queue<CompanyAnswer> remainingAnswers = new(answers);
+    private readonly TaskCompletionSource<OperatorDecision> decision = new();
     private DateTime now = new(2026, 1, 15, 12, 0, 0, DateTimeKind.Utc);
 
     /// <summary>The instructions that were sent, repeats included.</summary>
@@ -21,6 +22,9 @@ internal sealed class FakeWorkflowContext(params CompanyAnswer[] answers) : Task
 
     /// <summary>The answers that were saved.</summary>
     public List<ReceivedAnswer> Saved { get; } = [];
+
+    /// <summary>The operator's decisions that were saved.</summary>
+    public List<ReceivedDecision> SavedDecisions { get; } = [];
 
     /// <summary>The waits between the tries, in seconds.</summary>
     public List<double> WaitsInSeconds { get; } = [];
@@ -49,6 +53,10 @@ internal sealed class FakeWorkflowContext(params CompanyAnswer[] answers) : Task
         {
             Saved.Add(received);
         }
+        else if (input is ReceivedDecision receivedDecision)
+        {
+            SavedDecisions.Add(receivedDecision);
+        }
 
         return Task.FromResult((TResult)result!);
     }
@@ -60,12 +68,16 @@ internal sealed class FakeWorkflowContext(params CompanyAnswer[] answers) : Task
         return Task.CompletedTask;
     }
 
+    /// <summary>Sends the operator's decision to the workflow.</summary>
+    public void Decide(OperatorDecision operatorDecision) => decision.SetResult(operatorDecision);
+
     public override Guid NewGuid() => Guid.NewGuid();
 
     public override TInput GetInput<TInput>() => throw new NotSupportedException();
 
-    public override Task<T> WaitForExternalEvent<T>(string eventName, CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException();
+    // The engine keeps an event that arrives early, and so does this.
+    public override async Task<T> WaitForExternalEvent<T>(string eventName, CancellationToken cancellationToken = default) =>
+        (T)(object)await decision.Task;
 
     public override void SendEvent(string instanceId, string eventName, object payload) => throw new NotSupportedException();
 

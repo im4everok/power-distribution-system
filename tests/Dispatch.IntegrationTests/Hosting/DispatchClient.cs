@@ -24,6 +24,11 @@ internal static class DispatchClient
             return response.StatusCode;
         }
 
+        /// <summary>Sends the operator's decision about an instruction. The caller disposes the answer.</summary>
+        public Task<HttpResponseMessage> Settle(string eventId, Guid instructionId, object decision) =>
+            client.PostAsJsonAsync(
+                $"/api/dispatches/{eventId}/instructions/{instructionId}/decision", decision, CancellationToken);
+
         /// <summary>Reads a dispatch. Fails when the answer isn't 200.</summary>
         public async Task<DispatchAnswer> GetDispatch(string eventId) =>
             (await client.GetFromJsonAsync<DispatchAnswer>($"/api/dispatches/{eventId}", CancellationToken))!;
