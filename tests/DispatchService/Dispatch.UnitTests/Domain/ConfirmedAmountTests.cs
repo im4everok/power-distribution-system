@@ -61,14 +61,14 @@ public class ConfirmedAmountTests
     }
 
     [Fact]
-    public void RecordDecision_AcceptedMoreThanAsked_IsRefusedAndChangesNothing()
+    public void RecordOperatorDecision_AcceptedMoreThanAsked_IsRefusedAndChangesNothing()
     {
         // Arrange
         dispatch.RecordSentInstruction(instructionId, "company-a", AskedMw, Now);
         dispatch.RecordAnswer(instructionId, CompanyAnswer.Unknown("No answer"), Now);
 
         // Act
-        void Act() => dispatch.RecordDecision(instructionId, OperatorDecision.Accept(51, "Kim", "By phone"), Now);
+        void Act() => dispatch.RecordOperatorDecision(instructionId, OperatorDecision.Accept(51, "Kim", "By phone"), Now);
 
         // Assert
         Assert.Throws<InvalidOperationException>(Act);

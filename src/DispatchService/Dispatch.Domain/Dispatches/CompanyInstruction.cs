@@ -67,7 +67,7 @@ public sealed class CompanyInstruction
     internal bool HasDecision(OperatorDecision decision) =>
         Status == decision.Outcome && ConfirmedMw == decision.ConfirmedMw;
 
-    internal void RecordDecision(OperatorDecision decision, DateTimeOffset decidedAtUtc)
+    internal void RecordOperatorDecision(OperatorDecision decision, DateTimeOffset decidedAtUtc)
     {
         if (Status != InstructionStatus.Unknown)
         {

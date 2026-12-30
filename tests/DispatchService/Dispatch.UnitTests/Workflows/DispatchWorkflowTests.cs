@@ -1,4 +1,4 @@
-using Dispatch.Application.SettleInstruction;
+using Dispatch.Application.ReceiveOperatorDecision;
 using Dispatch.Domain.Dispatches;
 using Dispatch.Functions.Workflows;
 
@@ -89,7 +89,7 @@ public class DispatchWorkflowTests
         await workflow;
 
         // Assert
-        ReceivedDecision saved = Assert.Single(context.SavedDecisions);
+        ReceivedOperatorDecision saved = Assert.Single(context.SavedDecisions);
         Assert.Equal(context.Sent[0].InstructionId, saved.InstructionId);
         Assert.Equal("evt-1", saved.EventId);
         Assert.Equal(Decision, saved.Decision);

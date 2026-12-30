@@ -45,7 +45,7 @@ internal sealed class WorkflowEngine(DurableTaskClient client) : IWorkflowEngine
     }
 
     /// <inheritdoc/>
-    public async Task<bool> SendDecision(
+    public async Task<bool> SendOperatorDecision(
         string eventId, Guid instructionId, OperatorDecision decision, CancellationToken cancellationToken)
     {
         using CancellationTokenSource timeout = StartTimeout(cancellationToken);
@@ -57,7 +57,7 @@ internal sealed class WorkflowEngine(DurableTaskClient client) : IWorkflowEngine
             return false;
         }
 
-        await client.RaiseEventAsync(eventId, WorkflowNames.GetDecisionEventName(instructionId), decision, timeout.Token);
+        await client.RaiseEventAsync(eventId, WorkflowNames.GetOperatorDecisionEventName(instructionId), decision, timeout.Token);
         return true;
     }
 

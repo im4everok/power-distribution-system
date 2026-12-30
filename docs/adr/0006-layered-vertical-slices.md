@@ -43,7 +43,7 @@ decision is about DispatchService.
 | `Dispatch.Api` | Endpoints: HTTP in, one handler call, HTTP out | Application, Domain; Infrastructure only to set it up |
 | `Dispatch.Functions` | The workflow, and steps that each call one handler | As above |
 
-**Use cases are folders:** `ReceiveRequest`, `GetDispatch`, `SendInstruction` and `SettleInstruction`. A use case has the same
+**Use cases are folders:** `ReceiveRequest`, `GetDispatch`, `SendInstruction` and `ReceiveOperatorDecision`. A use case has the same
 folder name in every project where it has code. One use case doesn't call the handler of another.
 
 **Three interfaces,** all in `Dispatch.Application`: `IDispatchStore`, `IWorkflowEngine` and `ICompanyClient`. They are the

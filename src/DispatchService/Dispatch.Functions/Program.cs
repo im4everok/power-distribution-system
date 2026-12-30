@@ -1,6 +1,6 @@
+using Dispatch.Application.ReceiveOperatorDecision;
 using Dispatch.Application.ReceiveRequest;
 using Dispatch.Application.SendInstruction;
-using Dispatch.Application.SettleInstruction;
 using Dispatch.Functions.Configuration;
 using Dispatch.Functions.Errors;
 using Dispatch.Infrastructure.Companies;
@@ -24,6 +24,6 @@ builder.Services.AddScoped<SaveDispatchHandler>();
 builder.Services.AddScoped<RecordSentInstructionHandler>();
 builder.Services.AddScoped<SendInstructionHandler>();
 builder.Services.AddScoped<RecordAnswerHandler>();
-builder.Services.AddScoped<RecordDecisionHandler>();
+builder.Services.AddScoped<RecordOperatorDecisionHandler>();
 
 builder.Build().Run();

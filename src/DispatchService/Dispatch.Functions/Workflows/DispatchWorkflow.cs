@@ -1,9 +1,9 @@
+using Dispatch.Application.ReceiveOperatorDecision;
 using Dispatch.Application.SendInstruction;
-using Dispatch.Application.SettleInstruction;
 using Dispatch.Domain.Dispatches;
+using Dispatch.Functions.ReceiveOperatorDecision;
 using Dispatch.Functions.ReceiveRequest;
 using Dispatch.Functions.SendInstruction;
-using Dispatch.Functions.SettleInstruction;
 using Dispatch.Infrastructure.Workflows;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.DurableTask;
@@ -56,7 +56,7 @@ public sealed class DispatchWorkflow
                     instruction.InstructionId,
                     Company);
 
-                await WaitForDecision(context, instruction);
+                await WaitForOperatorDecision(context, instruction);
             }
         }
         catch (TaskFailedException exception)
@@ -104,12 +104,12 @@ public sealed class DispatchWorkflow
     /// <summary>
     /// Has no time limit. The engine remembers the wait after a restart, and keeps a decision that arrived before it.
     /// </summary>
-    private static async Task WaitForDecision(TaskOrchestrationContext context, InstructionToSend instruction)
+    private static async Task WaitForOperatorDecision(TaskOrchestrationContext context, InstructionToSend instruction)
     {
-        OperatorDecision decision =
-            await context.WaitForExternalEvent<OperatorDecision>(WorkflowNames.GetDecisionEventName(instruction.InstructionId));
+        string eventName = WorkflowNames.GetOperatorDecisionEventName(instruction.InstructionId);
+        OperatorDecision decision = await context.WaitForExternalEvent<OperatorDecision>(eventName);
 
-        var received = new ReceivedDecision(instruction.EventId, instruction.InstructionId, decision);
-        await context.CallActivityAsync(nameof(RecordDecisionActivity), received, SaveAnswerRetries);
+        var received = new ReceivedOperatorDecision(instruction.EventId, instruction.InstructionId, decision);
+        await context.CallActivityAsync(nameof(RecordOperatorDecisionActivity), received, SaveAnswerRetries);
     }
 }

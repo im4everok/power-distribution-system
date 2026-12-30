@@ -1,5 +1,5 @@
+using Dispatch.Application.ReceiveOperatorDecision;
 using Dispatch.Application.SendInstruction;
-using Dispatch.Application.SettleInstruction;
 using Dispatch.Domain.Dispatches;
 using Dispatch.Functions.SendInstruction;
 using Dispatch.Functions.Workflows;
@@ -26,7 +26,7 @@ internal sealed class FakeWorkflowContext(params CompanyAnswer[] answers) : Task
     public List<ReceivedAnswer> Saved { get; } = [];
 
     /// <summary>The operator's decisions that were saved.</summary>
-    public List<ReceivedDecision> SavedDecisions { get; } = [];
+    public List<ReceivedOperatorDecision> SavedDecisions { get; } = [];
 
     /// <summary>The waits between the tries, in seconds.</summary>
     public List<double> WaitsInSeconds { get; } = [];
@@ -55,7 +55,7 @@ internal sealed class FakeWorkflowContext(params CompanyAnswer[] answers) : Task
         {
             Saved.Add(received);
         }
-        else if (input is ReceivedDecision receivedDecision)
+        else if (input is ReceivedOperatorDecision receivedDecision)
         {
             SavedDecisions.Add(receivedDecision);
         }

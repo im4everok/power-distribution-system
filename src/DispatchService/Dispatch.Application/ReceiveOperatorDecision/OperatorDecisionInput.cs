@@ -1,18 +1,18 @@
 using Dispatch.Domain.Dispatches;
 
-namespace Dispatch.Application.SettleInstruction;
+namespace Dispatch.Application.ReceiveOperatorDecision;
 
 /// <summary>
 /// What the operator sends to settle an instruction. Nothing in it can be trusted before <see cref="Validate"/> finds no errors.
 /// </summary>
-public sealed record DecisionInput(string? Outcome, decimal? ConfirmedMw, string? DecidedBy, string? Reason)
+public sealed record OperatorDecisionInput(string? Outcome, decimal? ConfirmedMw, string? DecidedBy, string? Reason)
 {
     // Both have to fit in the history, the name together with the word before it.
     private const int MaxNameLength = 80;
     private const int MaxReasonLength = 500;
 
     /// <summary>A decision without any field.</summary>
-    public static DecisionInput Empty { get; } = new(null, null, null, null);
+    public static OperatorDecisionInput Empty { get; } = new(null, null, null, null);
 
     private bool IsAccepted => nameof(InstructionStatus.Accepted).Equals(Outcome, StringComparison.OrdinalIgnoreCase);
 

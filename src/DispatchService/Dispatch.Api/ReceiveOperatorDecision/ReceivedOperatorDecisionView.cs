@@ -1,10 +1,10 @@
-namespace Dispatch.Api.SettleInstruction;
+namespace Dispatch.Api.ReceiveOperatorDecision;
 
 /// <summary>What the operator sees right after sending a decision, before the workflow has saved it.</summary>
-internal sealed record ReceivedDecisionView(string EventId, Guid InstructionId, string Message)
+internal sealed record ReceivedOperatorDecisionView(string EventId, Guid InstructionId, string Message)
 {
     /// <summary>The workflow is going to save the decision, unless something else settles the instruction first.</summary>
-    public static ReceivedDecisionView For(string eventId, Guid instructionId) =>
+    public static ReceivedOperatorDecisionView For(string eventId, Guid instructionId) =>
         new(
             eventId,
             instructionId,

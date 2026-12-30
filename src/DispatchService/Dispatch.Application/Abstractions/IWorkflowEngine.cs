@@ -18,6 +18,6 @@ public interface IWorkflowEngine
     /// Brings the operator's decision to the workflow. Returns <see langword="false"/> when the workflow has stopped: it would
     /// never read the decision.
     /// </summary>
-    Task<bool> SendDecision(
+    Task<bool> SendOperatorDecision(
         string eventId, Guid instructionId, OperatorDecision decision, CancellationToken cancellationToken);
 }

@@ -25,7 +25,7 @@ internal static class DispatchClient
         }
 
         /// <summary>Sends the operator's decision about an instruction. The caller disposes the answer.</summary>
-        public Task<HttpResponseMessage> Settle(string eventId, Guid instructionId, object decision) =>
+        public Task<HttpResponseMessage> SendOperatorDecision(string eventId, Guid instructionId, object decision) =>
             client.PostAsJsonAsync(
                 $"/api/dispatches/{eventId}/instructions/{instructionId}/decision", decision, CancellationToken);
 

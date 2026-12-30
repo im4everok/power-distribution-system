@@ -186,7 +186,7 @@ public class DispatchRecoveryTests(RunningService otherService)
     }
 
     [Fact]
-    public async Task Settle_AppStoppedWhileWaitingForTheOperator_StillEndsTheDispatch()
+    public async Task ReceiveOperatorDecision_AppStoppedWhileWaitingForTheOperator_StillEndsTheDispatch()
     {
         // Arrange
         await using SimulatedCompany company = await SimulatedCompany.Start(CancellationToken);
@@ -204,7 +204,7 @@ public class DispatchRecoveryTests(RunningService otherService)
 
         // Act
         using HttpResponseMessage response =
-            await restartedService.Client.Settle(eventId, waiting.Instructions![0].InstructionId, decision);
+            await restartedService.Client.SendOperatorDecision(eventId, waiting.Instructions![0].InstructionId, decision);
         DispatchAnswer dispatch = await restartedService.Client.WaitForStatus(eventId, "Completed");
 
         // Assert

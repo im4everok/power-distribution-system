@@ -15,13 +15,14 @@ public class OperatorDecisionTests
     [Theory]
     [InlineData(50, DispatchStatus.Completed)]
     [InlineData(30, DispatchStatus.PartiallyCompleted)]
-    public void RecordDecision_Accepted_EndsTheDispatchAndRecordsWhoWhenAndWhy(int confirmedMw, DispatchStatus expectedStatus)
+    public void RecordOperatorDecision_Accepted_EndsTheDispatchAndRecordsWhoWhenAndWhy(
+        int confirmedMw, DispatchStatus expectedStatus)
     {
         // Arrange
         SendWithAnswer(CompanyAnswer.Unknown("No answer"));
 
         // Act
-        bool isRecorded = dispatch.RecordDecision(
+        bool isRecorded = dispatch.RecordOperatorDecision(
             instructionId, OperatorDecision.Accept(confirmedMw, "Kim", "Confirmed by phone"), DecidedAt);
 
         // Assert
@@ -37,13 +38,13 @@ public class OperatorDecisionTests
     }
 
     [Fact]
-    public void RecordDecision_Rejected_FailsTheDispatch()
+    public void RecordOperatorDecision_Rejected_FailsTheDispatch()
     {
         // Arrange
         SendWithAnswer(CompanyAnswer.Unknown("No answer"));
 
         // Act
-        dispatch.RecordDecision(instructionId, OperatorDecision.Reject("Kim", "They did nothing"), DecidedAt);
+        dispatch.RecordOperatorDecision(instructionId, OperatorDecision.Reject("Kim", "They did nothing"), DecidedAt);
 
         // Assert
         Assert.Equal(DispatchStatus.Failed, dispatch.Status);
@@ -52,15 +53,15 @@ public class OperatorDecisionTests
     }
 
     [Fact]
-    public void RecordDecision_SameDecisionAgain_ChangesNothing()
+    public void RecordOperatorDecision_SameDecisionAgain_ChangesNothing()
     {
         // Arrange
         OperatorDecision decision = OperatorDecision.Accept(30, "Kim", "Confirmed by phone");
         SendWithAnswer(CompanyAnswer.Unknown("No answer"));
-        dispatch.RecordDecision(instructionId, decision, DecidedAt);
+        dispatch.RecordOperatorDecision(instructionId, decision, DecidedAt);
 
         // Act
-        bool isRecorded = dispatch.RecordDecision(instructionId, decision, DecidedAt);
+        bool isRecorded = dispatch.RecordOperatorDecision(instructionId, decision, DecidedAt);
 
         // Assert
         Assert.False(isRecorded);
@@ -69,14 +70,14 @@ public class OperatorDecisionTests
     }
 
     [Fact]
-    public void RecordDecision_CompanyAlreadyAnswered_IsRefusedAndChangesNothing()
+    public void RecordOperatorDecision_CompanyAlreadyAnswered_IsRefusedAndChangesNothing()
     {
         // Arrange
         SendWithAnswer(CompanyAnswer.Accept(50));
 
         // Act
         Exception? exception = Record.Exception(
-            () => dispatch.RecordDecision(instructionId, OperatorDecision.Reject("Kim", "They did nothing"), DecidedAt));
+            () => dispatch.RecordOperatorDecision(instructionId, OperatorDecision.Reject("Kim", "They did nothing"), DecidedAt));
 
         // Assert
         Assert.IsType<InvalidOperationException>(exception);
@@ -85,14 +86,14 @@ public class OperatorDecisionTests
     }
 
     [Fact]
-    public void RecordDecision_NoAnswerRecordedYet_IsRefused()
+    public void RecordOperatorDecision_NoAnswerRecordedYet_IsRefused()
     {
         // Arrange
         dispatch.RecordSentInstruction(instructionId, "company-a", 50, ReceivedAt);
 
         // Act
         Exception? exception = Record.Exception(
-            () => dispatch.RecordDecision(instructionId, OperatorDecision.Accept(50, "Kim", "By phone"), DecidedAt));
+            () => dispatch.RecordOperatorDecision(instructionId, OperatorDecision.Accept(50, "Kim", "By phone"), DecidedAt));
 
         // Assert
         Assert.IsType<InvalidOperationException>(exception);

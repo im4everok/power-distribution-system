@@ -92,7 +92,7 @@ public sealed class ReductionDispatch
     /// Returns <see langword="false"/> when this decision was already recorded.
     /// </summary>
     /// <exception cref="InvalidOperationException">The instruction isn't Unknown.</exception>
-    public bool RecordDecision(Guid instructionId, OperatorDecision decision, DateTimeOffset decidedAtUtc)
+    public bool RecordOperatorDecision(Guid instructionId, OperatorDecision decision, DateTimeOffset decidedAtUtc)
     {
         CompanyInstruction instruction = FindInstruction(instructionId);
         if (instruction.HasDecision(decision))
@@ -100,7 +100,7 @@ public sealed class ReductionDispatch
             return false;
         }
 
-        instruction.RecordDecision(decision, decidedAtUtc);
+        instruction.RecordOperatorDecision(decision, decidedAtUtc);
         EndWhenSettled(decidedAtUtc);
         return true;
     }

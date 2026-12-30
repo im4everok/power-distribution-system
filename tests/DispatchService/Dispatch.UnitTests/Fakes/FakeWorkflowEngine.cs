@@ -31,7 +31,7 @@ internal sealed class FakeWorkflowEngine : IWorkflowEngine
 
     public Task<WorkflowState> FindState(string eventId, CancellationToken cancellationToken) => Task.FromResult(State);
 
-    public Task<bool> SendDecision(
+    public Task<bool> SendOperatorDecision(
         string eventId, Guid instructionId, OperatorDecision decision, CancellationToken cancellationToken)
     {
         if (!HasStopped)

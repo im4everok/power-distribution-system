@@ -4,7 +4,7 @@ using Dispatch.IntegrationTests.Hosting;
 namespace Dispatch.IntegrationTests;
 
 [Collection<OwnCompanyTests>]
-public class InstructionDecisionTests(ServiceWithOwnCompany setup, RunningService otherService)
+public class OperatorDecisionTests(ServiceWithOwnCompany setup, RunningService otherService)
 {
     private static readonly object AcceptPart =
         new { outcome = "Accepted", confirmedMw = 30, decidedBy = "Kim", reason = "Confirmed by phone" };
@@ -17,14 +17,14 @@ public class InstructionDecisionTests(ServiceWithOwnCompany setup, RunningServic
     private static CancellationToken CancellationToken => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Settle_UnknownAsAccepted_EndsTheDispatchAndShowsWhoAndWhy()
+    public async Task ReceiveOperatorDecision_UnknownAsAccepted_EndsTheDispatchAndShowsWhoAndWhy()
     {
         // Arrange
         Guid instructionId = await SendUntilAPersonIsNeeded();
         DateTimeOffset before = DateTimeOffset.UtcNow;
 
         // Act
-        HttpStatusCode answer = await Settle(instructionId, AcceptPart);
+        HttpStatusCode answer = await SendOperatorDecision(instructionId, AcceptPart);
         DispatchAnswer dispatch = await setup.Service.Client.WaitForStatus(eventId, "PartiallyCompleted");
 
         // Assert
@@ -39,13 +39,13 @@ public class InstructionDecisionTests(ServiceWithOwnCompany setup, RunningServic
     }
 
     [Fact]
-    public async Task Settle_UnknownAsRejected_FailsTheDispatch()
+    public async Task ReceiveOperatorDecision_UnknownAsRejected_FailsTheDispatch()
     {
         // Arrange
         Guid instructionId = await SendUntilAPersonIsNeeded();
 
         // Act
-        HttpStatusCode answer = await Settle(instructionId, Reject);
+        HttpStatusCode answer = await SendOperatorDecision(instructionId, Reject);
         DispatchAnswer dispatch = await setup.Service.Client.WaitForStatus(eventId, "Failed");
 
         // Assert
@@ -55,15 +55,16 @@ public class InstructionDecisionTests(ServiceWithOwnCompany setup, RunningServic
     }
 
     [Fact]
-    public async Task Settle_SameDecisionSeveralTimes_CountsOnce()
+    public async Task ReceiveOperatorDecision_SameDecisionSeveralTimes_CountsOnce()
     {
         // Arrange
         Guid instructionId = await SendUntilAPersonIsNeeded();
 
         // Act
-        HttpStatusCode[] answers = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => Settle(instructionId, AcceptPart)));
+        HttpStatusCode[] answers = await Task.WhenAll(
+            Enumerable.Range(0, 5).Select(_ => SendOperatorDecision(instructionId, AcceptPart)));
         await setup.Service.Client.WaitForStatus(eventId, "PartiallyCompleted");
-        HttpStatusCode lateAnswer = await Settle(instructionId, AcceptPart);
+        HttpStatusCode lateAnswer = await SendOperatorDecision(instructionId, AcceptPart);
 
         // Assert
         Assert.Contains(HttpStatusCode.Accepted, answers);
@@ -76,7 +77,7 @@ public class InstructionDecisionTests(ServiceWithOwnCompany setup, RunningServic
     }
 
     [Fact]
-    public async Task Settle_CompanyAlreadyAccepted_Returns409AndChangesNothing()
+    public async Task ReceiveOperatorDecision_CompanyAlreadyAccepted_Returns409AndChangesNothing()
     {
         // Arrange
         await otherService.Client.SendRequest(eventId, amountMw: 50);
@@ -84,7 +85,7 @@ public class InstructionDecisionTests(ServiceWithOwnCompany setup, RunningServic
         Guid instructionId = Assert.Single(before.Instructions!).InstructionId;
 
         // Act
-        using HttpResponseMessage response = await otherService.Client.Settle(eventId, instructionId, Reject);
+        using HttpResponseMessage response = await otherService.Client.SendOperatorDecision(eventId, instructionId, Reject);
 
         // Assert
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
@@ -97,7 +98,7 @@ public class InstructionDecisionTests(ServiceWithOwnCompany setup, RunningServic
     }
 
     [Fact]
-    public async Task Settle_WhileStillResending_IsUsedOnceTheTriesRunOut()
+    public async Task ReceiveOperatorDecision_WhileStillResending_IsUsedOnceTheTriesRunOut()
     {
         // Arrange
         await setup.Company.Behave("Fail", CancellationToken);
@@ -105,7 +106,7 @@ public class InstructionDecisionTests(ServiceWithOwnCompany setup, RunningServic
         DispatchAnswer resending = await setup.Service.Client.WaitForInstructionStatus(eventId, "Unknown");
 
         // Act
-        HttpStatusCode answer = await Settle(resending.Instructions![0].InstructionId, AcceptPart);
+        HttpStatusCode answer = await SendOperatorDecision(resending.Instructions![0].InstructionId, AcceptPart);
 
         // Assert
         Assert.Equal(HttpStatusCode.Accepted, answer);
@@ -114,7 +115,7 @@ public class InstructionDecisionTests(ServiceWithOwnCompany setup, RunningServic
     }
 
     [Fact]
-    public async Task Settle_CompanyAnswersAfterAll_KeepsTheAnswerOfTheCompany()
+    public async Task ReceiveOperatorDecision_CompanyAnswersAfterAll_KeepsTheAnswerOfTheCompany()
     {
         // Arrange
         await setup.Company.Behave("Fail", times: 2, CancellationToken);
@@ -122,7 +123,7 @@ public class InstructionDecisionTests(ServiceWithOwnCompany setup, RunningServic
         DispatchAnswer resending = await setup.Service.Client.WaitForInstructionStatus(eventId, "Unknown");
 
         // Act
-        HttpStatusCode answer = await Settle(resending.Instructions![0].InstructionId, Reject);
+        HttpStatusCode answer = await SendOperatorDecision(resending.Instructions![0].InstructionId, Reject);
 
         // Assert
         Assert.Equal(HttpStatusCode.Accepted, answer);
@@ -132,14 +133,14 @@ public class InstructionDecisionTests(ServiceWithOwnCompany setup, RunningServic
     }
 
     [Fact]
-    public async Task Settle_InvalidDecision_Returns400ThatNamesTheFieldsAndChangesNothing()
+    public async Task ReceiveOperatorDecision_InvalidDecision_Returns400ThatNamesTheFieldsAndChangesNothing()
     {
         // Arrange
         Guid instructionId = await SendUntilAPersonIsNeeded();
 
         // Act
-        using HttpResponseMessage response =
-            await setup.Service.Client.Settle(eventId, instructionId, new { outcome = "Accepted", confirmedMw = 51 });
+        using HttpResponseMessage response = await setup.Service.Client.SendOperatorDecision(
+            eventId, instructionId, new { outcome = "Accepted", confirmedMw = 51 });
 
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -151,23 +152,23 @@ public class InstructionDecisionTests(ServiceWithOwnCompany setup, RunningServic
     }
 
     [Fact]
-    public async Task Settle_InstructionOfNoDispatch_Returns404()
+    public async Task ReceiveOperatorDecision_InstructionOfNoDispatch_Returns404()
     {
         // Act
-        HttpStatusCode answer = await Settle(Guid.NewGuid(), Reject);
+        HttpStatusCode answer = await SendOperatorDecision(Guid.NewGuid(), Reject);
 
         // Assert
         Assert.Equal(HttpStatusCode.NotFound, answer);
     }
 
     [Fact]
-    public async Task Settle_WorkflowIsGone_Returns409InsteadOfLosingTheDecision()
+    public async Task ReceiveOperatorDecision_WorkflowIsGone_Returns409InsteadOfLosingTheDecision()
     {
         // Arrange
         Guid instructionId = await SendUntilAPersonIsNeeded();
 
         // Act: the other service shares the database, but its workflow engine doesn't know this dispatch.
-        using HttpResponseMessage response = await otherService.Client.Settle(eventId, instructionId, AcceptPart);
+        using HttpResponseMessage response = await otherService.Client.SendOperatorDecision(eventId, instructionId, AcceptPart);
 
         // Assert
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
@@ -184,9 +185,9 @@ public class InstructionDecisionTests(ServiceWithOwnCompany setup, RunningServic
         return Assert.Single((await setup.Service.Client.GetDispatch(eventId)).Instructions!).InstructionId;
     }
 
-    private async Task<HttpStatusCode> Settle(Guid instructionId, object decision)
+    private async Task<HttpStatusCode> SendOperatorDecision(Guid instructionId, object decision)
     {
-        using HttpResponseMessage response = await setup.Service.Client.Settle(eventId, instructionId, decision);
+        using HttpResponseMessage response = await setup.Service.Client.SendOperatorDecision(eventId, instructionId, decision);
         return response.StatusCode;
     }
 }

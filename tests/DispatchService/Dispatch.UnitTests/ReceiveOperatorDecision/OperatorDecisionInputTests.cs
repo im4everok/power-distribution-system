@@ -1,15 +1,15 @@
 using System.Globalization;
-using Dispatch.Application.SettleInstruction;
+using Dispatch.Application.ReceiveOperatorDecision;
 using Dispatch.Domain.Dispatches;
 
-namespace Dispatch.UnitTests.SettleInstruction;
+namespace Dispatch.UnitTests.ReceiveOperatorDecision;
 
-public class DecisionInputTests
+public class OperatorDecisionInputTests
 {
     private const decimal AskedMw = 50;
 
-    private static readonly DecisionInput Accepted = new("Accepted", 30, "Kim", "Confirmed by phone");
-    private static readonly DecisionInput Rejected = new("Rejected", null, "Kim", "They did nothing");
+    private static readonly OperatorDecisionInput Accepted = new("Accepted", 30, "Kim", "Confirmed by phone");
+    private static readonly OperatorDecisionInput Rejected = new("Rejected", null, "Kim", "They did nothing");
 
     [Fact]
     public void ToDecision_Accepted_HasTheAmountNameAndReason()
@@ -39,7 +39,7 @@ public class DecisionInputTests
     public void Validate_EmptyInput_NamesEveryRequiredField()
     {
         // Act
-        Dictionary<string, string[]> errors = DecisionInput.Empty.Validate(AskedMw);
+        Dictionary<string, string[]> errors = OperatorDecisionInput.Empty.Validate(AskedMw);
 
         // Assert
         Assert.Equal(["decidedBy", "outcome", "reason"], errors.Keys.Order());
@@ -103,7 +103,11 @@ public class DecisionInputTests
     public void Validate_LongNameOrReason_IsAnErrorAboveTheLimit(int nameLength, int reasonLength, string[] expectedErrors)
     {
         // Arrange
-        DecisionInput input = Accepted with { DecidedBy = new string('a', nameLength), Reason = new string('b', reasonLength) };
+        OperatorDecisionInput input = Accepted with
+        {
+            DecidedBy = new string('a', nameLength),
+            Reason = new string('b', reasonLength),
+        };
 
         // Act
         Dictionary<string, string[]> errors = input.Validate(AskedMw);

@@ -11,13 +11,13 @@ public class WorkflowEngineTests
     private readonly Guid instructionId = Guid.NewGuid();
 
     [Fact]
-    public async Task SendDecision_WorkflowRuns_SendsTheEventThatItWaitsFor()
+    public async Task SendOperatorDecision_WorkflowRuns_SendsTheEventThatItWaitsFor()
     {
         // Arrange
         await using var client = new FakeDurableTaskClient(OrchestrationRuntimeStatus.Running);
 
         // Act
-        bool isSent = await SendDecision(client);
+        bool isSent = await SendOperatorDecision(client);
 
         // Assert
         Assert.True(isSent);
@@ -29,13 +29,13 @@ public class WorkflowEngineTests
     [InlineData(OrchestrationRuntimeStatus.Completed)]
     [InlineData(OrchestrationRuntimeStatus.Failed)]
     [InlineData(OrchestrationRuntimeStatus.Terminated)]
-    public async Task SendDecision_WorkflowHasStopped_SaysSoInsteadOfLosingTheDecision(OrchestrationRuntimeStatus? status)
+    public async Task SendOperatorDecision_WorkflowHasStopped_SaysSoInsteadOfLosingTheDecision(OrchestrationRuntimeStatus? status)
     {
         // Arrange
         await using var client = new FakeDurableTaskClient(status);
 
         // Act
-        bool isSent = await SendDecision(client);
+        bool isSent = await SendOperatorDecision(client);
 
         // Assert
         Assert.False(isSent);
@@ -59,6 +59,6 @@ public class WorkflowEngineTests
         Assert.Equal(expected, state);
     }
 
-    private Task<bool> SendDecision(FakeDurableTaskClient client) => new WorkflowEngine(client).SendDecision(
+    private Task<bool> SendOperatorDecision(FakeDurableTaskClient client) => new WorkflowEngine(client).SendOperatorDecision(
         "evt-1", instructionId, OperatorDecision.Reject("Kim", "They did nothing"), TestContext.Current.CancellationToken);
 }

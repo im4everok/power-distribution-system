@@ -6,7 +6,7 @@ Takes a grid operator's request to use less power, sends instructions to large p
 
 ## Repository map
 
-Each folder in `src/` is a service, except `Contracts`, and only `DispatchService` exists yet. In it, layers are projects, and each use case (`ReceiveRequest`, `GetDispatch`, `SendInstruction`, `SettleInstruction`) has a folder with the same name in each project (ADR 0006).
+Each folder in `src/` is a service, except `Contracts`, and only `DispatchService` exists yet. In it, layers are projects, and each use case (`ReceiveRequest`, `GetDispatch`, `SendInstruction`, `ReceiveOperatorDecision`) has a folder with the same name in each project (ADR 0006).
 
 - `src/DispatchService/Dispatch.Domain/`: the dispatch, its instructions, their statuses and allowed changes, in plain C#; later the allocation.
 - `src/DispatchService/Dispatch.Application/`: for each use case its input, checks and handlers. `Abstractions/` has the interfaces for the database, the workflow engine and the companies.

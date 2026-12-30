@@ -45,7 +45,7 @@ flowchart TB
     OP -->|"change, cancel, settle Unknown, view"| CPAPI
     CPAPI -->|"saves data and message together"| CPDB
     CPDB --> OUT
-    OUT -->|"ChangeLoad, CancelDispatch, SettleInstruction"| BUS
+    OUT -->|"ChangeLoad, CancelDispatch, RecordOperatorDecision"| BUS
     BUS --> SUB
     BUS -.->|"can never be processed"| DLQ
     SUB -->|"starts it or sends it an event"| WF
@@ -66,7 +66,7 @@ flowchart TB
 |---|---|---|
 | `ChangeLoad` | `eventId`, `version`, `amountMw`, `startTimeUtc`, `endTimeUtc`, `receivedAtUtc` | A `version` that isn't newer than the last one is ignored. `receivedAtUtc` starts the 30-second clock |
 | `CancelDispatch` | `eventId`, `reason`, `requestedBy` | Reaches the workflow as an event; the history shows who cancelled and why |
-| `SettleInstruction` | `eventId`, `instructionId`, `outcome`, `confirmedMw`, `reason`, `decidedBy` | The operator's decision on an Unknown instruction. `eventId` finds the workflow |
+| `RecordOperatorDecision` | `eventId`, `instructionId`, `outcome`, `confirmedMw`, `reason`, `decidedBy` | The operator's decision on an Unknown instruction. `eventId` finds the workflow |
 | Instruction to a company | `instructionId`, `amountMw`, `startTimeUtc`, `endTimeUtc` | The same `instructionId` on every resend, so the company acts once |
 
 **Reading goes the other way, without a message.** When the operator opens a dispatch, ControlPlane asks DispatchService for

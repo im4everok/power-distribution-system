@@ -2,17 +2,18 @@ using Dispatch.Application.Abstractions;
 using Dispatch.Domain.Dispatches;
 using Microsoft.Extensions.Logging;
 
-namespace Dispatch.Application.SettleInstruction;
+namespace Dispatch.Application.ReceiveOperatorDecision;
 
 /// <summary>Saves what the operator decided about an instruction, together with what that means for the dispatch.</summary>
-public sealed class RecordDecisionHandler(IDispatchStore store, TimeProvider clock, ILogger<RecordDecisionHandler> logger)
+public sealed class RecordOperatorDecisionHandler(
+    IDispatchStore store, TimeProvider clock, ILogger<RecordOperatorDecisionHandler> logger)
 {
     /// <summary>Saves the decision. It is safe to run twice: the second time changes nothing.</summary>
-    public async Task Handle(ReceivedDecision received, CancellationToken cancellationToken)
+    public async Task Handle(ReceivedOperatorDecision received, CancellationToken cancellationToken)
     {
         ReductionDispatch dispatch = await store.LoadForChange(received.EventId, cancellationToken);
 
-        if (!dispatch.RecordDecision(received.InstructionId, received.Decision, clock.GetUtcNow()))
+        if (!dispatch.RecordOperatorDecision(received.InstructionId, received.Decision, clock.GetUtcNow()))
         {
             logger.LogInformation(
                 "The decision about instruction {InstructionId} for event {EventId} was already saved by an earlier run",
