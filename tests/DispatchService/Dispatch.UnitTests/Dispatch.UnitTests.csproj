@@ -9,6 +9,7 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Contracts\Dispatch.Contracts\Dispatch.Contracts.csproj" />
     <ProjectReference Include="..\..\..\src\DispatchService\Dispatch.Api\Dispatch.Api.csproj" />
     <ProjectReference Include="..\..\..\src\DispatchService\Dispatch.Application\Dispatch.Application.csproj" />
     <ProjectReference Include="..\..\..\src\DispatchService\Dispatch.Domain\Dispatch.Domain.csproj" />

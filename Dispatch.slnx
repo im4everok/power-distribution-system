@@ -2,6 +2,9 @@
   <Folder Name="/src/">
     <Project Path="src/CompanySimulator/CompanySimulator.csproj" />
   </Folder>
+  <Folder Name="/src/Contracts/">
+    <Project Path="src/Contracts/Dispatch.Contracts/Dispatch.Contracts.csproj" />
+  </Folder>
   <Folder Name="/src/DispatchService/">
     <Project Path="src/DispatchService/Dispatch.Api/Dispatch.Api.csproj" />
     <Project Path="src/DispatchService/Dispatch.Application/Dispatch.Application.csproj" />

@@ -8,6 +8,8 @@ public class MissingSettingTests
 
     [Theory]
     [InlineData("AzureWebJobsStorage")]
+    [InlineData("ChangeLoadQueueName")]
+    [InlineData("ServiceBusConnectionString")]
     [InlineData("SqlConnectionString")]
     [InlineData("TASKHUB_NAME")]
     public async Task StartWorkflows_RequiredSettingMissing_StopsAndNamesTheSetting(string missingSetting)

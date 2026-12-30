@@ -33,7 +33,10 @@ internal static class DispatchClient
         public async Task<DispatchAnswer> GetDispatch(string eventId) =>
             (await client.GetFromJsonAsync<DispatchAnswer>($"/api/dispatches/{eventId}", CancellationToken))!;
 
-        /// <summary>Reads a dispatch until it has the status, and fails when that takes too long.</summary>
+        /// <summary>
+        /// Reads a dispatch until it has the status, and fails when that takes too long. The service may not know it yet:
+        /// a message can still be on its way.
+        /// </summary>
         public Task<DispatchAnswer> WaitForStatus(string eventId, string status) =>
             client.WaitFor(eventId, dispatch => dispatch.Status == status);
 
@@ -44,16 +47,30 @@ internal static class DispatchClient
         private async Task<DispatchAnswer> WaitFor(string eventId, Predicate<DispatchAnswer> isReached)
         {
             long started = Stopwatch.GetTimestamp();
-            DispatchAnswer dispatch = await client.GetDispatch(eventId);
+            DispatchAnswer? dispatch = await client.FindDispatch(eventId);
 
-            while (!isReached(dispatch))
+            while (dispatch is null || !isReached(dispatch))
             {
-                Assert.True(Stopwatch.GetElapsedTime(started) < StatusTimeout, $"The dispatch is still {dispatch}.");
+                Assert.True(
+                    Stopwatch.GetElapsedTime(started) < StatusTimeout,
+                    $"The dispatch is still {dispatch?.ToString() ?? "unknown"}.");
                 await Task.Delay(PollInterval, CancellationToken);
-                dispatch = await client.GetDispatch(eventId);
+                dispatch = await client.FindDispatch(eventId);
             }
 
             return dispatch;
+        }
+
+        private async Task<DispatchAnswer?> FindDispatch(string eventId)
+        {
+            using HttpResponseMessage response = await client.GetAsync($"/api/dispatches/{eventId}", CancellationToken);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                return null;
+            }
+
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadFromJsonAsync<DispatchAnswer>(CancellationToken);
         }
     }
 }

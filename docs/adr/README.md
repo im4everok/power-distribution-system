@@ -20,7 +20,8 @@ The pictures that belong to these are in the [system design](../system-design.md
 
 A question that these ADRs don't answer goes here. It is decided together **before** the step that needs it, not while building.
 
-Nothing is open at the moment.
+- **Do cancellations and decisions get their own queues, or share `change-load`?** With separate queues, a cancellation can overtake
+  the request that it belongs to. Needed before ControlPlane sends more than requests (roadmap step 3).
 
 ## Changing this list
 

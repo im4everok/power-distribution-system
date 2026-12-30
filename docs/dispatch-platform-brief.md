@@ -18,13 +18,13 @@ The grid operator asks for 50 MW less. The companies are consumers, so "20 MW" m
 | Part | Job |
 |---|---|
 | `Dispatch.Api` | Receives requests and decisions, starts the workflow or sends it an event, and returns the status. Only reads the database |
-| `Dispatch.Functions` | Runs one workflow per request, which saves the dispatch and contacts the companies. Receives the messages (step 2) |
+| `Dispatch.Functions` | Runs one workflow per request, which saves the dispatch and contacts the companies. Receives the messages |
 | `Dispatch.Application` | What those two share: for each use case its input, its checks and its handlers |
 | `Dispatch.Infrastructure` | The connections to the database, the workflow engine and the companies |
 | `Dispatch.Domain` | Statuses and their allowed changes, and who is asked for how much. Plain C# |
 | `CompanySimulator` | Plays the companies: accepts, accepts part, refuses, fails or stays silent, always or a few times |
 | SQL Server | Dispatches, instructions and an append-only history |
-| Service Bus emulator (step 2) | Delivers requests as messages |
+| Service Bus emulator | Delivers requests as messages |
 | Durable Task Scheduler emulator, Azurite | Workflow progress, and the storage that Functions needs |
 
 ## Request
@@ -72,10 +72,8 @@ The goal is that an instruction arrives within 30 seconds of the request, retrie
 | A crash after sending, before saving | The step runs again with the same `instructionId`, and the company acts once |
 | Cancelled while sending | Sending stops. Every company that is Sent, Accepted or Unknown gets a cancellation |
 | Too little is confirmed | Other companies are asked, then the result is PartiallyCompleted |
-| A message can never be processed | It goes to the dead-letter queue for a person to look at |
+| The same message arrives twice, or after the same request over HTTP | The second one changes nothing and leaves the queue |
+| The app stops before it has finished with a message | The message is delivered again. If its workflow was started already, that counts as a repeat |
+| Service Bus is down | Requests over HTTP and running workflows go on. New messages have to wait with the sender |
+| A message can never be processed | It is tried ten times, and then goes to the dead-letter queue for a person to look at |
 | An unexpected bug | Logged in full; the caller gets a generic error |
-
-## To check while building
-
-- Step 2: whether the Service Bus emulator fits in Docker's memory next to the others (about 1.6 GB is free).
-- Step 2: whether the Service Bus emulator supports dead-letter queues.

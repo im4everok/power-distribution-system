@@ -4,6 +4,7 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\Contracts\Dispatch.Contracts\Dispatch.Contracts.csproj" />
     <ProjectReference Include="..\Dispatch.Application\Dispatch.Application.csproj" />
     <ProjectReference Include="..\Dispatch.Domain\Dispatch.Domain.csproj" />
     <ProjectReference Include="..\Dispatch.Infrastructure\Dispatch.Infrastructure.csproj" />
@@ -13,6 +14,7 @@
     <PackageReference Include="Microsoft.Azure.Functions.Worker" />
     <PackageReference Include="Microsoft.Azure.Functions.Worker.Extensions.DurableTask" />
     <PackageReference Include="Microsoft.Azure.Functions.Worker.Extensions.DurableTask.AzureManaged" />
+    <PackageReference Include="Microsoft.Azure.Functions.Worker.Extensions.ServiceBus" />
     <PackageReference Include="Microsoft.Azure.Functions.Worker.Sdk" />
   </ItemGroup>
   <ItemGroup>

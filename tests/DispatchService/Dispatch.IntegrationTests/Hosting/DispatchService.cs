@@ -3,8 +3,6 @@ namespace Dispatch.IntegrationTests.Hosting;
 /// <summary>The whole service: the API and the app that runs the workflows, each in its own process.</summary>
 internal sealed class DispatchService : IAsyncDisposable
 {
-    private const string TaskHubSetting = "TASKHUB_NAME";
-
     private readonly ApiApp api;
 
     private DispatchService(ApiApp api, FunctionsApp workflows)
@@ -27,23 +25,38 @@ internal sealed class DispatchService : IAsyncDisposable
 
     /// <summary>Starts both apps so that they send instructions to this company, and waits until they are ready.</summary>
     public static Task<DispatchService> StartWithCompany(
-        string taskHub, Uri companyApiUrl, CancellationToken cancellationToken)
-    {
-        var settings = new Dictionary<string, string>
-        {
-            [TaskHubSetting] = taskHub,
-            ["CompanyApiUrl"] = companyApiUrl.ToString(),
-        };
-
-        return Start(settings, cancellationToken);
-    }
+        string taskHub, Uri companyApiUrl, CancellationToken cancellationToken) =>
+        Start(CreateSettings(taskHub, companyApiUrl), cancellationToken);
 
     /// <summary>Starts both apps with a database address where nothing listens, and waits until they are ready.</summary>
     public static Task<DispatchService> StartWithoutDatabase(string taskHub, CancellationToken cancellationToken)
     {
-        var settings = new Dictionary<string, string>(UnreachableDatabase) { [TaskHubSetting] = taskHub };
+        Dictionary<string, string> settings = CreateSettings(taskHub);
+        foreach ((string name, string value) in UnreachableDatabase)
+        {
+            settings[name] = value;
+        }
 
         return Start(settings, cancellationToken);
+    }
+
+    /// <summary>
+    /// The settings for a service with a task hub and a queue of its own, so that it doesn't take the work of another one.
+    /// </summary>
+    public static Dictionary<string, string> CreateSettings(string taskHub, Uri? companyApiUrl = null)
+    {
+        var settings = new Dictionary<string, string>
+        {
+            ["TASKHUB_NAME"] = taskHub,
+            ["ChangeLoadQueueName"] = RequestQueue.GetName(taskHub),
+        };
+
+        if (companyApiUrl is not null)
+        {
+            settings["CompanyApiUrl"] = companyApiUrl.ToString();
+        }
+
+        return settings;
     }
 
     /// <summary>Kills both apps, together with the processes that they started.</summary>

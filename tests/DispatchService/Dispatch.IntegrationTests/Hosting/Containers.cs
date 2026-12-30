@@ -12,6 +12,7 @@ internal static class Containers
         ("SQL Server", 1433),
         ("Durable Task Scheduler emulator", 8080),
         ("Azurite", 10000),
+        ("Service Bus emulator", 5672),
     ];
 
     /// <summary>Fails with a message that says what to start, when a container can't be reached.</summary>

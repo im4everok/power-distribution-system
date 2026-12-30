@@ -36,3 +36,24 @@ services:
       - "127.0.0.1:10000:10000"
       - "127.0.0.1:10001:10001"
       - "127.0.0.1:10002:10002"
+
+  # Brings requests as messages. Loses its queues and messages when it restarts.
+  # After a change to the queues: docker compose -f deploy/docker-compose.yml up --detach --force-recreate servicebus
+  servicebus:
+    image: mcr.microsoft.com/azure-messaging/servicebus-emulator:2.0.1
+    environment:
+      ACCEPT_EULA: "Y"
+      # It keeps its own two databases (Sb...) on our SQL Server, which saves a second one.
+      SQL_SERVER: sqlserver
+      MSSQL_SA_PASSWORD: ${SQL_PASSWORD}
+      # Seconds to wait for SQL Server. Not needed: depends_on waits already.
+      SQL_WAIT_INTERVAL: "0"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    volumes:
+      # One queue for the app, the others for the tests, so that they don't take each other's messages.
+      - "./servicebus-queues.json:/ServiceBus_Emulator/ConfigFiles/Config.json:ro"
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:5300:5300"

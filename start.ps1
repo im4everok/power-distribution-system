@@ -76,6 +76,23 @@ function Initialize-ApiSettings {
     Write-Host 'Created appsettings.Development.json for the API.'
 }
 
+# The port of this emulator answers before the queues exist, so ask the emulator itself.
+function Wait-ServiceBus {
+    $deadline = (Get-Date).AddSeconds(60)
+
+    while ((Get-Date) -lt $deadline) {
+        try {
+            Invoke-RestMethod http://127.0.0.1:5300/health -TimeoutSec 3 | Out-Null
+            return
+        }
+        catch { # Windows PowerShell and PowerShell 7 each have their own exception for "no answer yet".
+            Start-Sleep -Milliseconds 500
+        }
+    }
+
+    throw "The Service Bus emulator isn't ready. See: docker compose -f deploy/docker-compose.yml logs servicebus"
+}
+
 function Wait-Port([string] $name, [int] $port) {
     $deadline = (Get-Date).AddSeconds(60)
 
@@ -111,6 +128,7 @@ if ($LASTEXITCODE -ne 0) {
 
 Wait-Port 'Durable Task Scheduler emulator' 8080
 Wait-Port 'Azurite' 10000
+Wait-ServiceBus
 
 # Creates the database if needed, and the tables that are missing. The tool reads the connection string from the environment.
 $env:SqlConnectionString = (Get-Content $settingsFile -Raw | ConvertFrom-Json).Values.SqlConnectionString
@@ -129,4 +147,4 @@ finally {
     Remove-Item Env:SqlConnectionString
 }
 
-Write-Host 'Ready: SQL Server, Durable Task Scheduler emulator (dashboard on http://localhost:8082) and Azurite.'
+Write-Host 'Ready: SQL Server, Azurite, and the emulators of Service Bus and Durable Task Scheduler (dashboard on http://localhost:8082).'

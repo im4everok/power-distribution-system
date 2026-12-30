@@ -3,7 +3,8 @@
 - **Status:** Accepted
 - **Date:** 2026-12-29
 - **Decisions:** D-06, D-08 and D-09 in [decisions.md](../decisions.md)
-- **Built so far:** nothing. Requests still arrive over HTTP, straight at DispatchService.
+- **Built so far:** `Dispatch.Contracts` with one message, `ChangeLoad`, and DispatchService receives it. Nobody sends it yet, except
+  the tests and `tools/SendChangeLoad.cs`. Requests can still go straight to DispatchService over HTTP.
 
 ## Context
 
@@ -36,6 +37,9 @@ waits for a company's answer, has no use for a reply that comes at some later mo
   request, which is what an outbox and a broker already do.
 - **Messages for everything.** The status would need a copy in ControlPlane that can be out of date, and the workflow would need
   extra steps to match an answer to its instruction.
+- **A topic instead of a queue.** A topic gives every subscriber its own copy, but a request must be carried out by one receiver.
+  A second subscriber could then handle it again, and without any subscriber it would disappear. A topic fits once we publish
+  events that several services want.
 - **Events after every status change.** Nobody would read them yet.
 - **Each service has its own definition of a message.** The services would share nothing at all. But a difference between the two
   would only show when a message can't be read.

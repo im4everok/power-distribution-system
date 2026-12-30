@@ -7,7 +7,7 @@ reduction was confirmed.
 It is built to learn production-style error handling: what to do when a company doesn't answer, a message arrives twice or
 the app crashes halfway. All companies, rules and data are invented.
 
-**Status:** a request over HTTP becomes a saved dispatch, one simulated company gets an instruction, and its answer decides how
+**Status:** a request over HTTP or in a message becomes a saved dispatch, one simulated company gets an instruction, and its answer decides how
 the dispatch ends. A company that doesn't answer gets the same instruction again, up to four times. When the app
 crashes before an answer is saved, it continues after a restart, and the company still reduces only once. When there is
 still no answer, the dispatch waits for a person, who settles it by hand.
@@ -17,11 +17,11 @@ still no answer, the dispatch waits for a person, who settles it by hand.
 | Part | Job |
 |---|---|
 | `Dispatch.Api` | Receives requests and the operator's decisions, and returns the status. Never changes a dispatch itself |
-| `Dispatch.Functions` | Runs the workflows: saves, sends to the company, waits. Has no endpoints |
+| `Dispatch.Functions` | Runs the workflows: saves, sends to the company, waits. Also takes requests from the queue `change-load`. Has no endpoints |
 | `CompanySimulator` | Plays the company |
 
 The first two are one service, DispatchService, that shares a database. Its code is in `src/DispatchService/`; every service gets
-a folder like that. When `Dispatch.Functions` is down, the API still accepts requests, and
+a folder like that. The messages between services are in `src/Contracts/`. When `Dispatch.Functions` is down, the API still accepts requests, and
 they are handled once it runs again.
 
 ## Roadmap
@@ -30,7 +30,7 @@ they are handled once it runs again.
    silent once. The history then shows `Sent → Unknown → Accepted`, and the company has reduced only once.
 2. **Messages and crashes.** Requests also arrive through Service Bus. Tests cover failure, retry and replay: a duplicate, a
    crash after sending but before saving, and a message that can never be processed. An operator can settle an Unknown
-   instruction by hand. *Crashes and settling are built; messages come next.*
+   instruction by hand. *All built, except putting a broken message aside at once.*
 3. **ControlPlane as its own service.** It takes the requests and the operator's actions, saves each one together with its
    message (an outbox), and sends it over Service Bus. `Dispatch.Api` and `Dispatch.Functions` stay behind it, as the
    DispatchService.
@@ -60,6 +60,12 @@ when too much reduction was confirmed.
   to a company, and the operator has to send the request again with a new `eventId`.
 - When the database fails right after that, the dispatch can stay `Requested`, also with nothing sent. The log says so. Once a
   company has answered, saving the answer is tried for about an hour.
+- A message with an `eventId` that was used before changes nothing, also when its amount differs. Only the log says so.
+- A message that can't be handled is tried ten times, right after each other, and then moved to the dead-letter queue of
+  `change-load`. Nothing reports that or sends it again. This happens to a broken message, but also to a good one when the workflow
+  engine fails for about 20 seconds.
+- A message waits in the queue for one hour at most, the longest that the emulator allows. After that it goes to the dead-letter
+  queue too. The emulator loses all its messages when it restarts.
 - Everything runs locally on emulators. There is no sign-in, UI, SOAP input, payment, long-term archive or Azure deployment.
 
 ## How to run
@@ -113,6 +119,19 @@ Invoke-RestMethod 'http://localhost:7080/behaviour/StaySilent?times=1' -Method P
 Use a new `eventId` for every try. The status is `Received` until the dispatch is saved, and `Requested` until the instruction is
 sent. Capitals make no difference in an `eventId`.
 <http://localhost:8082> shows the workflows.
+
+### Send a request as a message
+
+This is how another service will send its requests. The message waits until `Dispatch.Functions` runs:
+
+```powershell
+dotnet run tools/SendChangeLoad.cs msg-1 50     # eventId and MW, from the root folder
+Invoke-RestMethod http://localhost:7070/api/dispatches/msg-1 | ConvertTo-Json -Depth 5
+```
+
+A message gets no answer. Read the dispatch to see what became of it: 404 means that it wasn't handled yet, or that it was
+refused. The log of `Dispatch.Functions` has the reason. Send the same message again, or the same `eventId` over HTTP, and nothing
+changes.
 
 ### Settle an instruction by hand
 
@@ -172,8 +191,8 @@ The containers have to keep running: the workflow emulator remembers in memory h
 When a required setting is missing, the app names it and stops. The Functions host usually stops within seconds, but
 sometimes takes up to a minute.
 
-Measured during the integration tests, the containers used about 1 GB: SQL Server 830 MB, the workflow emulator 115 MB and
-Azurite 90 MB. SQL Server is limited to 2 GB, so about 1.6 GB of Docker's memory stays free.
+Measured during the integration tests, the containers used about 1.4 GB: SQL Server 1 GB, the Service Bus emulator 155 MB, the
+workflow emulator 135 MB and Azurite 80 MB. SQL Server is limited to 2 GB, so about 1.5 GB of Docker's memory stays free.
 
 ## More
 

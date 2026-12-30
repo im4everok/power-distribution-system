@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-29
 - **Decisions:** D-04, D-06 and D-15 in [decisions.md](../decisions.md)
-- **Built so far:** everything except receiving messages.
+- **Built so far:** everything. A decision of the operator still only arrives over HTTP.
 
 ## Context
 
@@ -18,7 +18,7 @@ DispatchService is two apps:
 - **`Dispatch.Api`** (ASP.NET Core) has the endpoints. It checks what comes in, starts a workflow or sends it an event, and reads
   the status from the database. It never changes a dispatch.
 - **`Dispatch.Functions`** runs the workflows and has no endpoints. **Only a workflow changes a dispatch.** It also receives the
-  messages from Service Bus (roadmap step 2), and starts a workflow or sends it an event, just as the API does.
+  messages from Service Bus, and starts a workflow or sends it an event, just as the API does.
 
 They never call each other. They meet in two places: the workflow engine, which passes on starts and events, and the database.
 The names of workflows and events are in `Dispatch.Infrastructure`, so that both sides use the same ones.

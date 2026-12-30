@@ -11,8 +11,8 @@ Rules with `paths:` load only once a matching file is touched, which is too late
 ## Structure
 
 - **A folder in `src/` is a service** (ADR 0006), with the same folder in `tests/`. A project never references one from another
-  service. The only exception is `src/Contracts/Dispatch.Contracts`, with the messages between services (ADR 0005; it comes with
-  Service Bus). `ServiceBoundaryTests` checks this.
+  service. The only exception is `src/Contracts/Dispatch.Contracts`, with nothing but the messages between services; a new field is always
+  optional (ADR 0005). `ServiceBoundaryTests` checks the references.
 - ControlPlane and HardwareMap start as one project each, with use case folders inside.
 - **In DispatchService, layers are projects:** `Dispatch.Domain` uses nothing, `Dispatch.Application` only the domain, and
   `Dispatch.Infrastructure` implements the interfaces of Application. `LayerTests` checks this. Never weaken these two
@@ -29,7 +29,7 @@ Rules with `paths:` load only once a matching file is touched, which is too late
 ## External services
 
 - Company APIs (the simulator), SQL Server and the workflow engine each have a folder in `Dispatch.Infrastructure`.
-  `Dispatch.Functions` receives the Service Bus messages (step 2).
+  `Dispatch.Functions` receives the Service Bus messages, and maps them to the same input as the API does.
 - Their types and quirks stay inside their own adapter.
 - What comes from outside is untrusted: validate it before use.
 

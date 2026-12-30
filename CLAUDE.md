@@ -2,20 +2,22 @@
 
 Takes a grid operator's request to use less power, sends instructions to large power users, and records what they confirmed. A practice project for production-style error handling; all companies and data are invented.
 
-> **Status: one simulated company gets an instruction, again if it stays silent, and its answer or else an operator decides how the dispatch ends, also after a crash.** Next is Service Bus, in step 2 of the roadmap in `README.md`.
+> **Status: a request arrives over HTTP or Service Bus; one simulated company gets an instruction, again if it stays silent, and its answer or else an operator decides how the dispatch ends, also after a crash.** Next: broken messages, which ends step 2 of the roadmap in `README.md`.
 
 ## Repository map
 
-Each folder in `src/` is a service, and only `DispatchService` exists yet. In it, layers are projects, and each use case (`ReceiveRequest`, `GetDispatch`, `SendInstruction`, `SettleInstruction`) has a folder with the same name in each project (ADR 0006).
+Each folder in `src/` is a service, except `Contracts`, and only `DispatchService` exists yet. In it, layers are projects, and each use case (`ReceiveRequest`, `GetDispatch`, `SendInstruction`, `SettleInstruction`) has a folder with the same name in each project (ADR 0006).
 
 - `src/DispatchService/Dispatch.Domain/`: the dispatch, its instructions, their statuses and allowed changes, in plain C#; later the allocation.
 - `src/DispatchService/Dispatch.Application/`: for each use case its input, checks and handlers. `Abstractions/` has the interfaces for the database, the workflow engine and the companies.
 - `src/DispatchService/Dispatch.Infrastructure/`: implements those: `Database/` (with migrations), `Workflows/`, `Companies/`. Also the check for missing settings.
 - `src/DispatchService/Dispatch.Api/`: the endpoints and the health check. Starts workflows, never runs them.
-- `src/DispatchService/Dispatch.Functions/`: the Azure Functions app: the workflow in `Workflows/`, and its steps in the folders of the use cases.
+- `src/DispatchService/Dispatch.Functions/`: the Azure Functions app: the workflow in `Workflows/`, and its steps and the Service Bus trigger in the folders of the use cases.
+- `src/Contracts/Dispatch.Contracts/`: the messages between services.
 - `src/CompanySimulator/`: a test tool. Plays a company, and refuses, fails or stays silent on demand.
 - `tests/DispatchService/Dispatch.UnitTests/`, `tests/DispatchService/Dispatch.IntegrationTests/`: see `.claude/rules/testing.md`.
-- `start.ps1`, `deploy/docker-compose.yml`: SQL Server and the emulators.
+- `start.ps1`, `deploy/`: SQL Server and the emulators, with the queues in `servicebus-queues.json`.
+- `tools/SendChangeLoad.cs`: sends a message by hand.
 - `task.md`: the original practice task and first design sketch. Superseded by the designs in `docs/`.
 - `README.md`: for users and reviewers. Update it when behaviour, settings or limits change.
 - `docs/`: `dispatch-platform-brief.md` (the design we build), `system-design.md` (the full design with separate services, where the roadmap leads), `decisions.md` (D-xx), `adr/` (the few choices that are costly to change), `agents/` (settings for agent skills).

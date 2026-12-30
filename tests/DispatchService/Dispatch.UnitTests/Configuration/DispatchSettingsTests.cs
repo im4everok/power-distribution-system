@@ -7,8 +7,10 @@ public class DispatchSettingsTests
 {
     [Theory]
     [InlineData("AzureWebJobsStorage")]
+    [InlineData("ChangeLoadQueueName")]
     [InlineData("CompanyApiUrl")]
     [InlineData("DURABLE_TASK_SCHEDULER_CONNECTION_STRING")]
+    [InlineData("ServiceBusConnectionString")]
     [InlineData("SqlConnectionString")]
     [InlineData("TASKHUB_NAME")]
     public void Read_OneSettingMissing_NamesThatSetting(string missingSetting)
@@ -74,7 +76,7 @@ public class DispatchSettingsTests
     }
 
     [Fact]
-    public void Read_AllSettingsPresent_ReturnsTheConnectionString()
+    public void Read_AllSettingsPresent_ReturnsTheConnectionStrings()
     {
         // Arrange
         Dictionary<string, string?> values = CompleteSettings();
@@ -85,6 +87,7 @@ public class DispatchSettingsTests
 
         // Assert
         Assert.Equal("Server=example", settings.SqlConnectionString);
+        Assert.Equal("scheduler;TaskHub=hub", settings.WorkflowEngineConnectionString);
     }
 
     [Theory]
@@ -107,8 +110,10 @@ public class DispatchSettingsTests
     private static Dictionary<string, string?> CompleteSettings() => new()
     {
         ["AzureWebJobsStorage"] = "storage",
+        ["ChangeLoadQueueName"] = "queue",
         ["CompanyApiUrl"] = "http://company.example",
         ["DURABLE_TASK_SCHEDULER_CONNECTION_STRING"] = "scheduler",
+        ["ServiceBusConnectionString"] = "broker",
         ["SqlConnectionString"] = "database",
         ["TASKHUB_NAME"] = "hub",
     };

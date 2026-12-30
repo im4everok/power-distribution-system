@@ -81,11 +81,7 @@ public class DispatchRecoveryTests(RunningService otherService)
     public async Task Receive_WorkflowsAreDown_IsAcceptedAndHandledOnceTheyRun()
     {
         // Arrange
-        var settings = new Dictionary<string, string>
-        {
-            ["TASKHUB_NAME"] = TaskHub,
-            ["CompanyApiUrl"] = otherService.Company.Url.ToString(),
-        };
+        Dictionary<string, string> settings = DispatchService.CreateSettings(TaskHub, otherService.Company.Url);
         await using ApiApp api = await ApiApp.Start(settings, CancellationToken);
 
         // Act
@@ -97,6 +93,68 @@ public class DispatchRecoveryTests(RunningService otherService)
         Assert.Equal(HttpStatusCode.Accepted, answer);
         Assert.Equal("Received", waiting.Status);
         await api.Client.WaitForStatus(eventId, "Completed");
+    }
+
+    [Fact]
+    public async Task Receive_MessageWhileTheAppIsDown_IsHandledOnceItRuns()
+    {
+        // Arrange
+        await using var queue = new RequestQueue(TaskHub);
+        await queue.SendRequest(eventId);
+
+        // Act
+        await using DispatchService service = await StartWithDatabase();
+        DispatchAnswer dispatch = await service.Client.WaitForStatus(eventId, "Completed");
+
+        // Assert
+        Assert.Single(dispatch.Instructions!);
+    }
+
+    [Fact]
+    public async Task Receive_ServiceBusIsDown_RequestsOverHttpAreStillHandled()
+    {
+        // Arrange
+        Dictionary<string, string> settings = DispatchService.CreateSettings(TaskHub, otherService.Company.Url);
+        settings["ServiceBusConnectionString"] =
+            "Endpoint=sb://127.0.0.1:1;SharedAccessKeyName=any;SharedAccessKey=any;UseDevelopmentEmulator=true;";
+        await using ApiApp api = await ApiApp.Start(settings, CancellationToken);
+        await using FunctionsApp workflows = await FunctionsApp.Start(settings, CancellationToken);
+
+        // Act
+        await api.Client.SendRequest(eventId);
+
+        // Assert
+        await api.Client.WaitForStatus(eventId, "Completed");
+    }
+
+    [Fact]
+    public async Task Receive_AppCrashesAfterStartingTheWorkflowBeforeFinishingTheMessage_GivesOneDispatch()
+    {
+        // Arrange
+        await using var queue = new RequestQueue(TaskHub);
+        await using var engineProxy = new WorkflowEngineProxy();
+        Dictionary<string, string> settings = DispatchService.CreateSettings(TaskHub, otherService.Company.Url);
+        await using ApiApp api = await ApiApp.Start(settings, CancellationToken);
+        settings["DURABLE_TASK_SCHEDULER_CONNECTION_STRING"] = engineProxy.ConnectionString;
+
+        await using (FunctionsApp crashingApp = await FunctionsApp.Start(settings, CancellationToken))
+        {
+            engineProxy.HoldAnswers();
+            await queue.SendRequest(eventId);
+            await crashingApp.WaitForOutput($"brings the request for event {eventId}, delivery 1", CancellationToken);
+            await api.Client.WaitForStatus(eventId, "Received");
+        } // Kills the process while it waits to hear that the workflow was started, so the message isn't finished.
+
+        // Act
+        await using FunctionsApp restartedApp =
+            await FunctionsApp.Start(DispatchService.CreateSettings(TaskHub, otherService.Company.Url), CancellationToken);
+        await restartedApp.WaitForOutput($"brings the request for event {eventId}, delivery 2", CancellationToken);
+        await restartedApp.WaitForOutput($"changed nothing: event {eventId} was already received", CancellationToken);
+
+        // Assert
+        DispatchAnswer dispatch = await api.Client.WaitForStatus(eventId, "Completed");
+        Assert.Equal(["Requested", "InProgress", "Completed"], dispatch.History!.Select(entry => entry.NewStatus));
+        Assert.Single(dispatch.Instructions!);
     }
 
     [Fact]

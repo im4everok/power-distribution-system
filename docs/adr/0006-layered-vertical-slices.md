@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-29
 - **Decisions:** D-04, D-16 and D-19 in [decisions.md](../decisions.md)
-- **Built so far:** DispatchService. `Contracts` comes with Service Bus, and the other services in the order of ADR 0002.
+- **Built so far:** DispatchService and `Contracts`. The other services follow in the order of ADR 0002.
 
 ## Context
 
