@@ -9,5 +9,5 @@ public static class WorkflowNames
     public const string Dispatch = "DispatchWorkflow";
 
     /// <summary>The event that brings the operator's decision about one instruction to its dispatch workflow.</summary>
-    public static string GetOperatorDecisionEventName(Guid instructionId) => $"Decision-{instructionId}";
+    public static string GetOperatorDecisionEventName(Guid instructionId) => $"OperatorDecision-{instructionId}";
 }

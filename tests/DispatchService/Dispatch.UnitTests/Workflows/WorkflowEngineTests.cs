@@ -21,7 +21,7 @@ public class WorkflowEngineTests
 
         // Assert
         Assert.True(isSent);
-        Assert.Equal([$"Decision-{instructionId}"], client.Events);
+        Assert.Equal([$"OperatorDecision-{instructionId}"], client.Events);
     }
 
     [Theory]
