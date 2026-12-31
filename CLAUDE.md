@@ -2,7 +2,7 @@
 
 Takes a grid operator's request to use less power, sends instructions to large power users, and records what they confirmed. A practice project for production-style error handling; all companies and data are invented.
 
-> **Status: a request arrives over HTTP or Service Bus; one simulated company gets an instruction, again if it stays silent, and its answer or else an operator decides how the dispatch ends, also after a crash.** Next: broken messages, which ends step 2 of the roadmap in `README.md`.
+> **Status: a request arrives over HTTP or Service Bus; one simulated company gets an instruction, again if it stays silent, and its answer or else an operator decides how the dispatch ends, also after a crash. A message that can't be processed is put aside.** Step 2 of the roadmap in `README.md` is done.
 
 ## Repository map
 
@@ -17,7 +17,7 @@ Each folder in `src/` is a service, except `Contracts`, and only `DispatchServic
 - `src/CompanySimulator/`: a test tool. Plays a company, and refuses, fails or stays silent on demand.
 - `tests/DispatchService/Dispatch.UnitTests/`, `tests/DispatchService/Dispatch.IntegrationTests/`: see `.claude/rules/testing.md`.
 - `start.ps1`, `deploy/`: SQL Server and the emulators, with the queues in `servicebus-queues.json`.
-- `tools/SendChangeLoad.cs`: sends a message by hand.
+- `tools/`: `SendChangeLoad.cs` sends a message by hand, `ShowDeadLetters.cs` shows the ones that were put aside.
 - `task.md`: the original practice task and first design sketch. Superseded by the designs in `docs/`.
 - `README.md`: for users and reviewers. Update it when behaviour, settings or limits change.
 - `docs/`: `dispatch-platform-brief.md` (the design we build), `system-design.md` (the full design with separate services, where the roadmap leads), `decisions.md` (D-xx), `adr/` (the few choices that are costly to change), `agents/` (settings for agent skills).

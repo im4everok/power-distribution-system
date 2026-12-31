@@ -14,7 +14,9 @@ using Microsoft.Extensions.Hosting;
 FunctionsApplicationBuilder builder = FunctionsApplication.CreateBuilder(args);
 DispatchSettings settings = DispatchSettings.Read(builder.Configuration);
 
-builder.UseMiddleware<UnexpectedErrorMiddleware>();
+// A workflow has its own retries, but a message has none that wait.
+builder.UseWhen<MessageRetryMiddleware>(context => context.IsMessage);
+builder.UseWhen<ErrorLoggingMiddleware>(context => !context.IsMessage);
 builder.Services.AddDispatchDatabase(settings.SqlConnectionString);
 builder.Services.AddWorkflowEngine(settings.WorkflowEngineConnectionString);
 builder.Services.AddCompanyClient(settings.CompanyApiUrl);

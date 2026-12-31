@@ -1,4 +1,5 @@
 using System.Net;
+using Azure.Messaging.ServiceBus;
 using Dispatch.IntegrationTests.Hosting;
 
 namespace Dispatch.IntegrationTests;
@@ -108,6 +109,51 @@ public class DispatchRecoveryTests(RunningService otherService)
 
         // Assert
         Assert.Single(dispatch.Instructions!);
+    }
+
+    [Fact]
+    public async Task Receive_WorkflowEngineIsDownForAMoment_MessageIsHandledInTheSameDelivery()
+    {
+        // Arrange
+        await using var queue = new RequestQueue(TaskHub);
+        await using var engineProxy = new WorkflowEngineProxy();
+        Dictionary<string, string> settings = DispatchService.CreateSettings(TaskHub, otherService.Company.Url);
+        await using ApiApp api = await ApiApp.Start(settings, CancellationToken);
+        settings["DURABLE_TASK_SCHEDULER_CONNECTION_STRING"] = engineProxy.ConnectionString;
+        await using FunctionsApp workflows = await FunctionsApp.Start(settings, CancellationToken);
+
+        // Act
+        engineProxy.Disconnect();
+        await queue.SendRequest(eventId);
+        await workflows.WaitForOutput($"The message for event {eventId} failed with", CancellationToken);
+        engineProxy.Reconnect();
+
+        // Assert
+        DispatchAnswer dispatch = await api.Client.WaitForStatus(eventId, "Completed");
+        Assert.Single(dispatch.Instructions!);
+        Assert.DoesNotContain($"for event {eventId}, delivery 2", workflows.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Receive_WorkflowEngineIsStillDownInTheLastDelivery_MessageIsPutAsideAndReported()
+    {
+        // Arrange
+        await using var queue = new RequestQueue(TaskHub);
+        await using var engineProxy = new WorkflowEngineProxy();
+        await queue.SendRequest(eventId);
+        await using HeldMessage message = await queue.UseUpDeliveries(9);
+        Dictionary<string, string> settings = DispatchService.CreateSettings(TaskHub, otherService.Company.Url);
+        settings["DURABLE_TASK_SCHEDULER_CONNECTION_STRING"] = engineProxy.ConnectionString;
+        await using FunctionsApp workflows = await FunctionsApp.Start(settings, CancellationToken);
+
+        // Act
+        engineProxy.Disconnect();
+        await message.GiveBack();
+        ServiceBusReceivedMessage deadLetter = await queue.TakeDeadLetter(eventId);
+
+        // Assert
+        Assert.Equal("MaxDeliveryCountExceeded", deadLetter.DeadLetterReason);
+        await workflows.WaitForOutput($"Gave up the message for event {eventId} after 10 deliveries", CancellationToken);
     }
 
     [Fact]

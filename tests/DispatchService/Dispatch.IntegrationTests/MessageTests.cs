@@ -68,18 +68,38 @@ public class MessageTests(RunningService service)
     }
 
     [Fact]
-    public async Task Receive_InvalidMessage_StartsNothingAndIsKeptForAPerson()
+    public async Task Receive_InvalidMessage_IsPutAsideAtOnceAndStartsNothing()
     {
         // Act
         await service.Queue.SendRequest(eventId, amountMw: 0);
         ServiceBusReceivedMessage deadLetter = await service.Queue.TakeDeadLetter(eventId);
 
         // Assert
-        Assert.Equal("MaxDeliveryCountExceeded", deadLetter.DeadLetterReason);
-        await service.Workflows.WaitForOutput($"Unexpected error in ChangeLoadTrigger for event {eventId}", CancellationToken);
-        Assert.Contains("is invalid. amountMw: Required", service.Workflows.Output, StringComparison.Ordinal);
+        Assert.Equal("InvalidRequest", deadLetter.DeadLetterReason);
+        Assert.StartsWith("amountMw: Required", deadLetter.DeadLetterErrorDescription, StringComparison.Ordinal);
+        await service.Workflows.WaitForOutput($"for event {eventId} can never be processed", CancellationToken);
+        Assert.Contains($"for event {eventId}, delivery 1", service.Workflows.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain($"for event {eventId}, delivery 2", service.Workflows.Output, StringComparison.Ordinal);
         using HttpResponseMessage response = await service.Client.GetAsync($"/api/dispatches/{eventId}", CancellationToken);
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Receive_ValidMessageAfterAnUnreadableOne_IsStillProcessed()
+    {
+        // Arrange
+        string unreadable = $"not json {eventId}";
+
+        // Act
+        await service.Queue.Send(unreadable);
+        await service.Queue.SendRequest(eventId);
+
+        // Assert
+        await AssertOneDispatch(amountMw: 50);
+        ServiceBusReceivedMessage deadLetter = await service.Queue.TakeDeadLetter(unreadable);
+        Assert.Equal("UnreadableMessage", deadLetter.DeadLetterReason);
+        await service.Workflows.WaitForOutput("UnreadableMessage. Not valid JSON", CancellationToken);
+        Assert.DoesNotContain(unreadable, service.Workflows.Output, StringComparison.Ordinal);
     }
 
     private async Task AssertOneDispatch(decimal amountMw)

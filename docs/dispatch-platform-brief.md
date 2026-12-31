@@ -75,5 +75,6 @@ The goal is that an instruction arrives within 30 seconds of the request, retrie
 | The same message arrives twice, or after the same request over HTTP | The second one changes nothing and leaves the queue |
 | The app stops before it has finished with a message | The message is delivered again. If its workflow was started already, that counts as a repeat |
 | Service Bus is down | Requests over HTTP and running workflows go on. New messages have to wait with the sender |
-| A message can never be processed | It is tried ten times, and then goes to the dead-letter queue for a person to look at |
+| A message can never be processed: it can't be read, or the request is invalid | It goes to the dead-letter queue at the first try, with the reason, for a person to look at. The messages behind it go on |
+| The workflow engine is down when a message arrives | It is tried again every 2 seconds. After 30 seconds an error says that the event is late, because an instruction should have arrived by then. After ten deliveries of 30 seconds, about five minutes, it goes to the dead-letter queue |
 | An unexpected bug | Logged in full; the caller gets a generic error |

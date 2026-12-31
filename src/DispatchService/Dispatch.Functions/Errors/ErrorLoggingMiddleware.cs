@@ -4,8 +4,8 @@ using Microsoft.Extensions.Logging;
 
 namespace Dispatch.Functions.Errors;
 
-/// <summary>Runs around every function, and logs an unexpected error in full.</summary>
-internal sealed class UnexpectedErrorMiddleware(ILogger<UnexpectedErrorMiddleware> logger) : IFunctionsWorkerMiddleware
+/// <summary>Runs around every step and workflow, and logs an unexpected error in full.</summary>
+internal sealed class ErrorLoggingMiddleware(ILogger<ErrorLoggingMiddleware> logger) : IFunctionsWorkerMiddleware
 {
     /// <inheritdoc/>
     public async Task Invoke(FunctionContext context, FunctionExecutionDelegate next)
@@ -22,7 +22,7 @@ internal sealed class UnexpectedErrorMiddleware(ILogger<UnexpectedErrorMiddlewar
                 context.FunctionDefinition.Name,
                 context.GetEventId());
 
-            // The workflow or Service Bus has to know, so that it can try again.
+            // The workflow has to know, so that it can try again.
             throw;
         }
     }

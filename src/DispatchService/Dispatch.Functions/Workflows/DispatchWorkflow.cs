@@ -25,7 +25,7 @@ public sealed class DispatchWorkflow
     private static readonly TaskOptions SaveAnswerRetries = TaskOptions.FromRetryPolicy(new RetryPolicy(
         60, TimeSpan.FromSeconds(1), backoffCoefficient: 2, maxRetryInterval: TimeSpan.FromMinutes(1)));
 
-    // Four tries of at most 5 seconds and these waits take 27 seconds together. An instruction has 30 seconds to arrive.
+    // Four tries of at most 5 seconds and these waits take 27 seconds together, to stay within InstructionTimeLimit.
     private static readonly TimeSpan[] ResendWaits =
         [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4)];
 

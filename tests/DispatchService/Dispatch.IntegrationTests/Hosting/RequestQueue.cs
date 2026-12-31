@@ -40,6 +40,28 @@ internal sealed class RequestQueue : IAsyncDisposable
     }
 
     /// <summary>
+    /// Takes the only message in the queue and gives it back, until it was delivered this many times. Then holds it, so that the
+    /// app gets one of the deliveries after that.
+    /// </summary>
+    public async Task<HeldMessage> UseUpDeliveries(int count)
+    {
+        ServiceBusReceiver receiver = client.CreateReceiver(name);
+
+        while (true)
+        {
+            ServiceBusReceivedMessage message = await receiver.ReceiveMessageAsync(cancellationToken: CancellationToken)
+                ?? throw new InvalidOperationException($"The queue {name} is empty.");
+
+            if (message.DeliveryCount >= count)
+            {
+                return new HeldMessage(receiver, message);
+            }
+
+            await receiver.AbandonMessageAsync(message, cancellationToken: CancellationToken);
+        }
+    }
+
+    /// <summary>
     /// Waits until a message with this text was given up and put aside, and takes it out. Fails when that takes too long.
     /// </summary>
     public async Task<ServiceBusReceivedMessage> TakeDeadLetter(string text)

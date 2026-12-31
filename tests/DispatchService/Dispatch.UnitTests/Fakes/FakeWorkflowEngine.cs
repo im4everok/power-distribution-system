@@ -18,8 +18,16 @@ internal sealed class FakeWorkflowEngine : IWorkflowEngine
     /// <summary>Whether the workflow can't receive a decision any more.</summary>
     public bool HasStopped { get; init; }
 
+    /// <summary>When set, starting a workflow fails with it.</summary>
+    public Exception? Failure { get; set; }
+
     public Task<bool> Start(ReductionRequest request, CancellationToken cancellationToken)
     {
+        if (Failure is not null)
+        {
+            throw Failure;
+        }
+
         if (Started.Exists(earlier => earlier.EventId == request.EventId))
         {
             return Task.FromResult(false);

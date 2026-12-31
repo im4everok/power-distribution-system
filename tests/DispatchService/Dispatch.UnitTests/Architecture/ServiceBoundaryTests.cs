@@ -12,7 +12,7 @@ public class ServiceBoundaryTests
     public void Projects_References_StayInsideTheirOwnService()
     {
         // Arrange
-        string source = Path.Combine(FindRepository(), "src");
+        string source = Path.Combine(Repository.Folder, "src");
         string[] projects = Directory.GetFiles(source, "*.csproj", SearchOption.AllDirectories);
 
         // Act
@@ -38,15 +38,4 @@ public class ServiceBoundaryTests
 
     private static string FindService(string source, string project) =>
         Path.GetRelativePath(source, project).Split(Path.DirectorySeparatorChar)[0];
-
-    private static string FindRepository()
-    {
-        var folder = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!File.Exists(Path.Combine(folder.FullName, "Dispatch.slnx")))
-        {
-            folder = folder.Parent ?? throw new InvalidOperationException("Dispatch.slnx isn't in a folder above the tests.");
-        }
-
-        return folder.FullName;
-    }
 }

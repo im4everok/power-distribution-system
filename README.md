@@ -30,7 +30,7 @@ they are handled once it runs again.
    silent once. The history then shows `Sent → Unknown → Accepted`, and the company has reduced only once.
 2. **Messages and crashes.** Requests also arrive through Service Bus. Tests cover failure, retry and replay: a duplicate, a
    crash after sending but before saving, and a message that can never be processed. An operator can settle an Unknown
-   instruction by hand. *All built, except putting a broken message aside at once.*
+   instruction by hand. *All built.*
 3. **ControlPlane as its own service.** It takes the requests and the operator's actions, saves each one together with its
    message (an outbox), and sends it over Service Bus. `Dispatch.Api` and `Dispatch.Functions` stay behind it, as the
    DispatchService.
@@ -61,11 +61,14 @@ when too much reduction was confirmed.
 - When the database fails right after that, the dispatch can stay `Requested`, also with nothing sent. The log says so. Once a
   company has answered, saving the answer is tried for about an hour.
 - A message with an `eventId` that was used before changes nothing, also when its amount differs. Only the log says so.
-- A message that can't be handled is tried ten times, right after each other, and then moved to the dead-letter queue of
-  `change-load`. Nothing reports that or sends it again. This happens to a broken message, but also to a good one when the workflow
-  engine fails for about 20 seconds.
-- A message waits in the queue for one hour at most, the longest that the emulator allows. After that it goes to the dead-letter
-  queue too. The emulator loses all its messages when it restarts.
+- When the workflow engine is down, a message is tried every few seconds for about five minutes. After that it goes to the
+  dead-letter queue, and somebody has to send the request again.
+- An instruction has to arrive within 30 seconds of the request, but trying to start the workflow and trying to reach the company
+  share that time. After trouble with both, the last tries come too late.
+- An error in the log is the only sign that a request is late or that a message was put aside. Nobody is alerted. A request over HTTP
+  isn't checked for being late.
+- A message waits in the queue for one hour at most, the longest that the emulator allows. After that Service Bus moves it to the
+  dead-letter queue too, and the log doesn't mention that. The emulator loses all its messages when it restarts.
 - Everything runs locally on emulators. There is no sign-in, UI, SOAP input, payment, long-term archive or Azure deployment.
 
 ## How to run
@@ -132,6 +135,27 @@ Invoke-RestMethod http://localhost:7070/api/dispatches/msg-1 | ConvertTo-Json -D
 A message gets no answer. Read the dispatch to see what became of it: 404 means that it wasn't handled yet, or that it was
 refused. The log of `Dispatch.Functions` has the reason. Send the same message again, or the same `eventId` over HTTP, and nothing
 changes.
+
+### See the messages that were put aside
+
+A message that can't be processed goes to the dead-letter queue. That is a separate part of the queue, where messages wait for a
+person and don't hold up the others:
+
+```powershell
+dotnet run tools/SendChangeLoad.cs broken-1 -5     # less than 0 MW can never work
+dotnet run tools/ShowDeadLetters.cs                # the reason and the content; takes nothing out of the queue
+```
+
+| Reason | What happened | What to do |
+|---|---|---|
+| `UnreadableMessage` | It isn't valid JSON, or a value has the wrong type. Not tried again | Let the sender correct it |
+| `InvalidRequest` | A field is missing or wrong; the details name it. Not tried again | Let the sender correct it |
+| `MaxDeliveryCountExceeded` | It failed for about five minutes, in ten deliveries, for example because the workflow engine was down | Solve that, and send the request again with the same `eventId` |
+| `TTLExpiredException` | It waited for more than an hour | Send the request again, if it still matters |
+
+The log has an error for each of the first three, with the `eventId` if that could be read, but never with the content. It also has
+an error, "is late", when a message still fails after 30 seconds, or when its workflow starts later than that. A try that will
+be repeated is only a warning. The Functions host adds its own lines about every failed delivery.
 
 ### Settle an instruction by hand
 

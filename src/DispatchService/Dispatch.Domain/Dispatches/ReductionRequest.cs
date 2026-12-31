@@ -19,6 +19,9 @@ public sealed partial record ReductionRequest(
     /// <summary>How precise an amount in megawatts can be, because the database keeps no more decimals.</summary>
     public const int MaxAmountDecimals = 3;
 
+    /// <summary>How long it may take at most from the request until a company has its instruction.</summary>
+    public static readonly TimeSpan InstructionTimeLimit = TimeSpan.FromSeconds(30);
+
     /// <summary>Tells whether a request could have this event ID.</summary>
     public static bool IsValidEventId([NotNullWhen(true)] string? eventId) =>
         eventId is not null && EventIdPattern().IsMatch(eventId);

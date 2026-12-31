@@ -4,8 +4,8 @@ using System.Net.Sockets;
 namespace Dispatch.IntegrationTests.Hosting;
 
 /// <summary>
-/// Stands between an app and the workflow engine, and can hold back the answers. The engine then does what the app asks, but
-/// the app doesn't get to know it.
+/// Stands between an app and the workflow engine. It can hold back the answers, so that the engine does what the app asks but
+/// the app doesn't get to know it. It can also cut the connections, as if the engine is down.
 /// </summary>
 internal sealed class WorkflowEngineProxy : IAsyncDisposable
 {
@@ -16,6 +16,7 @@ internal sealed class WorkflowEngineProxy : IAsyncDisposable
     private readonly CancellationTokenSource stopping = new();
     private readonly Task accepting;
     private volatile bool isHoldingAnswers;
+    private volatile CancellationTokenSource connected = new();
 
     /// <summary>Starts on a free port, and passes everything on until told otherwise.</summary>
     public WorkflowEngineProxy()
@@ -31,10 +32,17 @@ internal sealed class WorkflowEngineProxy : IAsyncDisposable
     /// <summary>From now on the engine still receives everything, but none of its answers arrive.</summary>
     public void HoldAnswers() => isHoldingAnswers = true;
 
+    /// <summary>Ends every connection, and refuses new ones until <see cref="Reconnect"/>.</summary>
+    public void Disconnect() => connected.Cancel();
+
+    /// <summary>Lets the app reach the engine again.</summary>
+    public void Reconnect() => connected = new CancellationTokenSource();
+
     /// <inheritdoc/>
     public async ValueTask DisposeAsync()
     {
         await stopping.CancelAsync();
+        await connected.CancelAsync();
         listener.Dispose();
         await accepting;
         stopping.Dispose();
@@ -48,7 +56,8 @@ internal sealed class WorkflowEngineProxy : IAsyncDisposable
         {
             while (true)
             {
-                connections.Add(PassOn(await listener.AcceptTcpClientAsync(stopping.Token)));
+                TcpClient app = await listener.AcceptTcpClientAsync(stopping.Token);
+                connections.Add(PassOn(app, connected.Token));
             }
         }
         catch (OperationCanceledException)
@@ -57,39 +66,39 @@ internal sealed class WorkflowEngineProxy : IAsyncDisposable
         }
     }
 
-    private async Task PassOn(TcpClient app)
+    private async Task PassOn(TcpClient app, CancellationToken disconnected)
     {
         using TcpClient fromApp = app;
         using var toEngine = new TcpClient();
 
         try
         {
-            await toEngine.ConnectAsync(IPAddress.Loopback, EnginePort, stopping.Token);
+            await toEngine.ConnectAsync(IPAddress.Loopback, EnginePort, disconnected);
 
             // Ends, and closes both connections, as soon as one side does.
             await await Task.WhenAny(
-                fromApp.GetStream().CopyToAsync(toEngine.GetStream(), stopping.Token),
-                CopyAnswers(toEngine.GetStream(), fromApp.GetStream()));
+                fromApp.GetStream().CopyToAsync(toEngine.GetStream(), disconnected),
+                CopyAnswers(toEngine.GetStream(), fromApp.GetStream(), disconnected));
         }
         catch (Exception exception) when (exception is IOException or SocketException or OperationCanceledException)
         {
-            // Normal here: the test killed the app, or is over.
+            // Normal here: the test killed the app, cut the connection, or is over.
         }
     }
 
-    private async Task CopyAnswers(NetworkStream engine, NetworkStream app)
+    private async Task CopyAnswers(NetworkStream engine, NetworkStream app, CancellationToken disconnected)
     {
         byte[] buffer = new byte[BufferSize];
         int length;
 
-        while ((length = await engine.ReadAsync(buffer, stopping.Token)) > 0)
+        while ((length = await engine.ReadAsync(buffer, disconnected)) > 0)
         {
             if (isHoldingAnswers)
             {
-                await Task.Delay(Timeout.Infinite, stopping.Token);
+                await Task.Delay(Timeout.Infinite, disconnected);
             }
 
-            await app.WriteAsync(buffer.AsMemory(0, length), stopping.Token);
+            await app.WriteAsync(buffer.AsMemory(0, length), disconnected);
         }
     }
 }
